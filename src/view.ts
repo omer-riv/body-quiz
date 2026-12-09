@@ -58,6 +58,9 @@ export class View {
     body.onChange = () => (this.dirty = true);
     this.listen();
     this.resize();
+    // Safari on iPhone resizes the page as its bars slide in and out, often
+    // without a window resize event, so watch the stage itself.
+    new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement!);
     addEventListener('resize', () => this.resize());
     this.home(false);
     this.renderer.setAnimationLoop((time) => this.frame(time));
@@ -69,10 +72,13 @@ export class View {
 
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.dirty = true;
+    // Draw now: setSize clears the canvas, and a resize observer runs after
+    // this frame's draw, so waiting would flash an empty frame.
+    this.renderer.render(this.scene, this.camera);
   }
 
   private frame(time: number): void {
