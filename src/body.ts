@@ -104,6 +104,8 @@ export class Body {
   private readonly ghost = ghostMaterial();
   private readonly layerOn = new Map<Layer, boolean>(LAYERS.map((l) => [l, l !== 'skin' && l !== 'muscle']));
   private readonly peeled = new Set<string>();
+  /** The parts each peel took away, oldest first, for Undo. */
+  private peels: string[][] = [];
   private readonly glows = new Map<string, Glow>();
   private focus: Set<string> | null = null;
 
@@ -164,21 +166,34 @@ export class Body {
     this.refresh();
   }
 
-  /** Takes parts away, to see what is behind them. */
+  /** Takes parts away, to see what is behind them. Undo brings back the latest peel first. */
   peel(ids: readonly string[]): void {
-    for (const id of ids) this.peeled.add(id);
+    const taken = ids.filter((id) => !this.peeled.has(id));
+    if (!taken.length) return;
+    for (const id of taken) this.peeled.add(id);
+    this.peels.push(taken);
     this.refresh();
   }
   /** Puts peeled parts back. */
   unpeel(ids: readonly string[]): void {
     for (const id of ids) this.peeled.delete(id);
+    this.peels = this.peels.map((peel) => peel.filter((id) => this.peeled.has(id))).filter((peel) => peel.length);
+    this.refresh();
+  }
+  /** Puts back the parts of the latest peel. */
+  undoPeel(): void {
+    const last = this.peels.pop();
+    if (!last) return;
+    for (const id of last) this.peeled.delete(id);
     this.refresh();
   }
   get peeledCount(): number {
     return this.peeled.size;
   }
+  /** Puts back every peeled part. */
   restore(): void {
     this.peeled.clear();
+    this.peels = [];
     this.refresh();
   }
 

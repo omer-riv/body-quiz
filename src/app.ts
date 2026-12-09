@@ -322,7 +322,7 @@ export class App implements BattleHost {
     this.view.inset = { top, bottom: mode === 'name' ? 190 : 110 };
     this.body.setLayers(layers);
     this.drawLayers();
-    for (const id of ['options', 'card', 'fact', 'next', 'skip', 'restore']) $(id).hidden = true;
+    for (const id of ['options', 'card', 'fact', 'next', 'skip', 'undo', 'restore']) $(id).hidden = true;
     $('peel').hidden = mode === 'name';
     $('peel').setAttribute('aria-pressed', 'false');
     $('layers').hidden = mode === 'name';
@@ -411,7 +411,7 @@ export class App implements BattleHost {
     const group = this.groupOf(part);
     if (this.peeling) {
       this.body.peel(group);
-      $('restore').hidden = false;
+      this.drawPeeled();
       return;
     }
 
@@ -658,7 +658,7 @@ export class App implements BattleHost {
   private select(part: Part | null): void {
     if (this.peeling && part) {
       this.body.peel(this.groupOf(part));
-      $('restore').hidden = false;
+      this.drawPeeled();
       this.told({ kind: 'peel' });
       return;
     }
@@ -753,7 +753,7 @@ export class App implements BattleHost {
     for (const layer of layers) if (!this.body.isLayerOn(layer)) this.body.setLayer(layer, true);
     this.drawLayers();
     this.body.unpeel(entry.parts);
-    $('restore').hidden = this.body.peeledCount === 0;
+    this.drawPeeled();
     this.selected = entry.parts;
     this.body.glow('hover', []);
     this.body.glow('pick', this.selected);
@@ -798,9 +798,14 @@ export class App implements BattleHost {
       // How to play says it in its own card, where the toast would cover it.
       if (this.peeling && !this.tutorial) this.toast('Tap parts to take them away', '', 1800);
     };
+    $('undo').onclick = () => {
+      this.body.undoPeel();
+      this.drawPeeled();
+      this.told({ kind: 'undo' });
+    };
     $('restore').onclick = () => {
       this.body.restore();
-      $('restore').hidden = true;
+      this.drawPeeled();
       this.told({ kind: 'restore' });
     };
     $('card-focus').onclick = () => {
@@ -813,13 +818,20 @@ export class App implements BattleHost {
     };
     $('card-hide').onclick = () => {
       this.body.peel(this.selected);
-      $('restore').hidden = false;
+      this.drawPeeled();
       this.select(null);
       this.told({ kind: 'peel' });
     };
     $('coach-skip').onclick = () => this.endTutorial();
     $('coach-go').onclick = () => this.endTutorial();
     this.watchCamera();
+  }
+
+  /** Shows Undo and Put back while anything is peeled. */
+  private drawPeeled(): void {
+    const none = this.body.peeledCount === 0;
+    $('undo').hidden = none;
+    $('restore').hidden = none;
   }
 
   private drawLayers(): void {

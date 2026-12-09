@@ -41,7 +41,8 @@ describe('Tutorial', () => {
     tap: { not: [{ kind: 'peel' }], yes: [{ kind: 'select' }] },
     isolate: { not: [{ kind: 'isolate', on: false }, { kind: 'isolate', on: true }], yes: [{ kind: 'isolate', on: false }] },
     peel: { not: [{ kind: 'restore' }, { kind: 'peel' }], yes: [{ kind: 'peel' }] },
-    restore: { not: [{ kind: 'peel' }], yes: [{ kind: 'restore' }] },
+    undo: { not: [{ kind: 'restore' }], yes: [{ kind: 'undo' }] },
+    restore: { not: [{ kind: 'peel' }, { kind: 'undo' }], yes: [{ kind: 'restore' }] },
   };
 
   it('goes through every step, each finished only by doing what it asks', () => {
