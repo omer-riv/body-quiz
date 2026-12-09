@@ -110,7 +110,10 @@
 
     <section id="scores" class="panel" hidden>
       <h1>High scores</h1>
-      <button id="scores-filter" aria-expanded="false" aria-controls="scores-filters"><span id="scores-round"></span><b>Filter</b></button>
+      <div id="scores-bar">
+        <button id="scores-filter" aria-expanded="false" aria-controls="scores-filters"><span id="scores-round"></span><b>Filter</b></button>
+        <button id="scores-all" aria-pressed="false">Show all</button>
+      </div>
       <div id="scores-filters" hidden>
         <h2>Mode</h2>
         <div id="scores-modes" class="choices"></div>

@@ -3,7 +3,7 @@
 // Durable Object, worker/battle.ts), /challenge and /api/challenge.png give
 // challenge links their preview, and everything else is the built game in dist/.
 import { BATTLE_PATH, inviteMessage, inviteTitle, isBattleCode, type BattleView } from '../src/battle';
-import { BOARD_SIZE, PERIODS, cleanName, maxScore, nameKey, parseCategory, periodStart, type Boards, type Entry, type Placement } from '../src/leaderboard';
+import { ALL_LIMIT, BOARD_SIZE, ORDERS, PERIODS, cleanName, maxScore, nameKey, parseCategory, periodStart, type Boards, type Entry, type Order, type Period, type Placement, type RoundEntry } from '../src/leaderboard';
 import { CHALLENGE_PATH, challengeQuery, challengeTitle, parseChallenge, shareMessage } from '../src/share';
 import { BattleRoom, battleStub, createRoom, parseCreate, type DurableObjectNamespace } from './battle';
 import { IMAGE_HEIGHT, IMAGE_WIDTH, challengeSvg } from './share';
@@ -48,6 +48,7 @@ const SCHEMA = [
   )`,
   'CREATE INDEX IF NOT EXISTS scores_by_score ON scores (category, score DESC, created_at)',
   'CREATE INDEX IF NOT EXISTS scores_by_time ON scores (category, created_at)',
+  'CREATE INDEX IF NOT EXISTS scores_by_date ON scores (created_at)',
 ];
 let schemaReady: Promise<unknown> | null = null;
 
@@ -71,6 +72,14 @@ async function readBoards(db: D1Database, category: string, now: number): Promis
   return Object.fromEntries(PERIODS.map((p, i) => [p, results[i].results])) as Boards;
 }
 
+// Every round kind's scores in a period, for Show all: newest first, or highest first and earliest on a tie.
+const ALL_SQL: Record<Order, string> = {
+  date: `SELECT id, category, name, score, created_at AS at FROM scores WHERE created_at >= ?1
+    ORDER BY created_at DESC, id DESC LIMIT ${ALL_LIMIT}`,
+  score: `SELECT id, category, name, score, created_at AS at FROM scores WHERE created_at >= ?1
+    ORDER BY score DESC, created_at ASC, id ASC LIMIT ${ALL_LIMIT}`,
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
@@ -80,7 +89,15 @@ async function handleScores(request: Request, env: Env): Promise<Response> {
   const now = Date.now();
   await ensureSchema(env.DB);
   if (request.method === 'GET') {
-    const category = new URL(request.url).searchParams.get('category') ?? '';
+    const params = new URL(request.url).searchParams;
+    if (params.has('all')) {
+      const period = params.get('period') as Period;
+      const order = (params.get('order') ?? 'date') as Order;
+      if (!PERIODS.includes(period) || !ORDERS.includes(order)) return error(400, 'Unknown period or order');
+      const { results } = await env.DB.prepare(ALL_SQL[order]).bind(periodStart(period, now)).all<RoundEntry>();
+      return json(results);
+    }
+    const category = params.get('category') ?? '';
     if (!parseCategory(category)) return error(400, 'Unknown category');
     return json(await readBoards(env.DB, category, now));
   }

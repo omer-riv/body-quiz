@@ -19,6 +19,16 @@ export interface Entry {
 
 export type Boards = Record<Period, Entry[]>;
 
+/** How the Show all list is ordered: newest first, or highest first. */
+export type Order = 'date' | 'score';
+export const ORDERS: Order[] = ['date', 'score'];
+/** The most scores the Show all list holds, so an all-time list stays quick to load. */
+export const ALL_LIMIT = 200;
+/** A score in the Show all list, which holds every round kind's: it says which table it is on. */
+export interface RoundEntry extends Entry {
+  category: string;
+}
+
 /** What the server answers to a submitted score: the tables, and where the new score landed in each (1-based). */
 export interface Placement {
   id: number;

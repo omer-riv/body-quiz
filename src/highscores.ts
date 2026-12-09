@@ -1,6 +1,6 @@
 // The shared high-score tables: talking to /api/scores, and drawing the tables.
 import { h } from './dom';
-import { MAX_NAME_LENGTH, PERIODS, wouldPlace, type Boards, type Entry, type Period, type Placement } from './leaderboard';
+import { ALL_LIMIT, MAX_NAME_LENGTH, ORDERS, PERIODS, parseCategory, roundName, wouldPlace, type Boards, type Entry, type Order, type Period, type Placement, type RoundEntry } from './leaderboard';
 
 const NAME_KEY = 'body-quiz:name';
 const TIMEOUT_MS = 8000;
@@ -17,6 +17,10 @@ const TEXT = {
   noScoresYet: 'No scores yet. Be the first!',
   scoresOffline: 'High scores aren’t available right now.',
   loadingScores: 'Loading high scores…',
+  orders: { date: 'Newest', score: 'Highest' } as Record<Order, string>,
+  noScoresInPeriod: 'No scores yet in this period.',
+  latestOnly: (n: number) => `Showing the ${n} newest.`,
+  highestOnly: (n: number) => `Showing the ${n} highest.`,
 };
 
 async function api<T>(init: RequestInit & { query?: string } = {}): Promise<T> {
@@ -29,6 +33,10 @@ async function api<T>(init: RequestInit & { query?: string } = {}): Promise<T> {
 }
 
 export const fetchBoards = (category: string) => api<Boards>({ query: new URLSearchParams({ category }).toString() });
+
+/** Every round kind's scores in a period, for Show all. */
+export const fetchAllScores = (period: Period, order: Order) =>
+  api<RoundEntry[]>({ query: new URLSearchParams({ all: '1', period, order }).toString() });
 
 export const submitScore = (category: string, name: string, score: number) =>
   api<Placement>({ method: 'POST', body: JSON.stringify({ category, name, score }) });
@@ -50,6 +58,23 @@ export function saveName(name: string): void {
   }
 }
 
+/** A score's date: "Mar 4", with the year when it isn't this one. */
+function day(at: number): string {
+  const d = new Date(at);
+  return d.toLocaleDateString('en', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
+
+/** A row of buttons for one choice, such as the period, with the picked one pressed. */
+function tabs<T extends string>(values: T[], picked: T, label: (v: T) => string, pick: (v: T) => void, extra = ''): HTMLElement {
+  return h(
+    'div',
+    { class: `choices scores-tabs ${extra}`.trim(), role: 'tablist' },
+    values.map((v) =>
+      h('button', { role: 'tab', 'aria-selected': String(v === picked), 'aria-pressed': String(v === picked), onclick: () => pick(v) }, label(v)),
+    ),
+  );
+}
+
 interface TablesOptions {
   /** The tables, when already loaded; otherwise they are fetched. */
   boards?: Boards;
@@ -61,9 +86,6 @@ interface TablesOptions {
 /** The three tables behind This week / This month / All time tabs. */
 export function scoreTables(category: string, opts: TablesOptions = {}): HTMLElement {
   const root = h('div', { class: 'scores' });
-  const year = new Date().getFullYear();
-  const day = (at: number) =>
-    new Date(at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: new Date(at).getFullYear() === year ? undefined : 'numeric' });
   let period = opts.period ?? 'week';
   let boards = opts.boards;
 
@@ -78,32 +100,17 @@ export function scoreTables(category: string, opts: TablesOptions = {}): HTMLEle
     );
 
   const render = () => {
-    const tabs = h(
-      'div',
-      { class: 'choices scores-tabs', role: 'tablist' },
-      PERIODS.map((p) =>
-        h(
-          'button',
-          {
-            role: 'tab',
-            'aria-selected': String(p === period),
-            'aria-pressed': String(p === period),
-            onclick: () => {
-              period = p;
-              render();
-            },
-          },
-          TEXT.periods[p],
-        ),
-      ),
-    );
+    const periodTabs = tabs(PERIODS, period, (p) => TEXT.periods[p], (p) => {
+      period = p;
+      render();
+    });
     const entries = boards?.[period];
     const body = !boards
       ? h('p', { class: 'scores-note' }, TEXT.loadingScores)
       : entries!.length
         ? h('ol', { class: 'scores-list' }, entries!.map(row))
         : h('p', { class: 'scores-note' }, TEXT.noScoresYet);
-    root.replaceChildren(tabs, body);
+    root.replaceChildren(periodTabs, body);
   };
 
   render();
@@ -118,6 +125,70 @@ export function scoreTables(category: string, opts: TablesOptions = {}): HTMLEle
         root.replaceChildren(h('p', { class: 'scores-note' }, TEXT.scoresOffline));
       });
   }
+  return root;
+}
+
+/**
+ * Show all: every score stored in a period, whatever its round, each named
+ * with its round. Newest first unless Highest is picked. Scores from
+ * different rounds aren't ranked against each other, so there are no places.
+ */
+export function allScores(): HTMLElement {
+  const root = h('div', { class: 'scores' });
+  let period: Period = 'month';
+  let order: Order = 'date';
+  let entries: RoundEntry[] | null = null;
+  let asked = 0;
+
+  const row = (e: RoundEntry) => {
+    const round = parseCategory(e.category);
+    return h(
+      'li',
+      null,
+      h('span', { class: 'scores-who' }, h('span', { class: 'scores-name' }, e.name), h('span', { class: 'scores-round' }, round ? roundName(round) : e.category)),
+      h('span', { class: 'scores-score' }, e.score.toLocaleString('en')),
+      h('span', { class: 'scores-date' }, day(e.at)),
+    );
+  };
+
+  const render = () => {
+    const pickers = [
+      tabs(PERIODS, period, (p) => TEXT.periods[p], (p) => {
+        period = p;
+        load();
+      }),
+      tabs(ORDERS, order, (o) => TEXT.orders[o], (o) => {
+        order = o;
+        load();
+      }, 'scores-order'),
+    ];
+    const body = !entries
+      ? h('p', { class: 'scores-note' }, TEXT.loadingScores)
+      : entries.length
+        ? h('ol', { class: 'scores-list scores-all' }, entries.map(row))
+        : h('p', { class: 'scores-note' }, TEXT.noScoresInPeriod);
+    const more = entries?.length === ALL_LIMIT ? h('p', { class: 'scores-note' }, (order === 'date' ? TEXT.latestOnly : TEXT.highestOnly)(ALL_LIMIT)) : '';
+    root.replaceChildren(...pickers, body, more);
+  };
+
+  const load = () => {
+    const ask = ++asked;
+    entries = null;
+    render();
+    fetchAllScores(period, order)
+      .then((e) => {
+        if (ask !== asked) return;
+        entries = e;
+        render();
+      })
+      .catch((err: unknown) => {
+        if (ask !== asked) return;
+        console.warn(err);
+        root.replaceChildren(h('p', { class: 'scores-note' }, TEXT.scoresOffline));
+      });
+  };
+
+  load();
   return root;
 }
 
