@@ -4,7 +4,7 @@ A 3D anatomy quiz game, in the spirit of Landfall, played at [vitals.smalldetour
 
 ## How to play
 
-- **Find It**: you are asked for a structure ("Thigh bone (femur)") and tap it on the body. Three tries: 100, 60 and 30 points. What you look for may be under something else: switch layers off, or use **Peel** and tap parts to take them away. **Show me** gives up and shows where it is.
+- **Find It**: you are asked for a structure ("Thigh bone (femur)") and tap it on the body. Three tries: 100, 60 and 30 points. What you look for may be under something else: switch layers off, or use **Peel** and tap parts to take them away. **Undo** brings back the last part taken away, **Put back** all of them. **Show me** gives up and shows where it is.
 - **Name It**: a structure lights up inside a see-through body, and you pick its name from four. 100 points.
 - **Find by Function**: you are asked what a part of the brain does ("Which part of the brain… plans the movements of speech?") and tap it on the body. Tries and points are as in Find It. It is played on the brain only, the one system whose structures all have a clue (`CLUES` in `src/facts.ts`).
 - **Explore**: tap anything to see its name. **Isolate** shows it alone; **Hide** takes it away. **Find** (the magnifier at the top) looks a structure up by name, at any level ("femur", "skull", "liver"), and lights it up where it is: its layer comes on and it is put back if it was peeled.
@@ -17,7 +17,7 @@ A round is 10 questions from one **system** (Skeleton, Muscles, Organs, Brain, o
 
 Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the right mouse button) to move.
 
-**How to play** walks through all of this on the real body, one thing at a time: turning, zooming and moving it, **Whole body**, the layers, tapping a part, **Isolate**, **Peel** and **Put back**. Each step waits until you have done what it asks, and **Skip** leaves at any time. It starts by itself before your first round (remembered in the browser), and the menu's **How to play** opens it again.
+**How to play** walks through all of this on the real body, one thing at a time: turning, zooming and moving it, **Whole body**, the layers, tapping a part, **Isolate**, **Peel**, **Undo** and **Put back**. Each step waits until you have done what it asks, and **Skip** leaves at any time. It starts by itself before your first round (remembered in the browser), and the menu's **How to play** opens it again.
 
 ## Battles
 

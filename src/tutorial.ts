@@ -12,6 +12,7 @@ export type TutorialEvent =
   | { kind: 'select' }
   | { kind: 'isolate'; on: boolean }
   | { kind: 'peel' }
+  | { kind: 'undo' }
   | { kind: 'restore' };
 
 /** How far the camera moved: turned (radians), zoomed (log of the distance) and moved (in body-distances). */
@@ -21,7 +22,7 @@ export interface CameraMove {
   pan: number;
 }
 
-export type StepId = 'turn' | 'zoom' | 'pan' | 'home' | 'layers' | 'tap' | 'isolate' | 'peel' | 'restore' | 'done';
+export type StepId = 'turn' | 'zoom' | 'pan' | 'home' | 'layers' | 'tap' | 'isolate' | 'peel' | 'undo' | 'restore' | 'done';
 
 export interface Step {
   id: StepId;
@@ -42,6 +43,7 @@ export const STEPS: readonly Step[] = [
   { id: 'tap', title: 'Tap a part', touch: 'Tap any muscle to see its name.', mouse: 'Click any muscle to see its name.' },
   { id: 'isolate', title: 'Isolate', touch: 'Isolate shows that part alone. Tap it, then Show all to bring the rest back.', mouse: 'Isolate shows that part alone. Click it, then Show all to bring the rest back.', target: '#card-focus' },
   { id: 'peel', title: 'Peel', touch: 'Tap Peel, then tap two muscles to take them away and see what is behind.', mouse: 'Click Peel, then click two muscles to take them away and see what is behind.', target: '#peel' },
+  { id: 'undo', title: 'Undo', touch: 'Undo brings back the last part you took away. Tap it.', mouse: 'Undo brings back the last part you took away. Click it.', target: '#undo' },
   { id: 'restore', title: 'Put back', touch: 'Put back brings back every part you took away. Tap it.', mouse: 'Put back brings back every part you took away. Click it.', target: '#restore' },
   { id: 'done', title: "You're ready", touch: 'In a round, use the layers and Peel to reach what is hidden. You can see this again from How to play on the menu.', mouse: 'In a round, use the layers and Peel to reach what is hidden. You can see this again from How to play on the menu.' },
 ];
@@ -94,6 +96,8 @@ export class Tutorial {
         return this.isolated && !event.on;
       case 'peel':
         return step === 'peel' && ++this.count >= PEELS;
+      case 'undo':
+        return step === 'undo';
       case 'restore':
         return step === 'restore';
     }
