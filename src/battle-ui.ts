@@ -57,7 +57,7 @@ export interface BattleHost {
 
 const TEXT = {
   solo: 'Solo',
-  battle: '⚔️ Battle',
+  battle: 'Battle',
   title: 'Battle',
   intro: `Up to ${MAX_PLAYERS} players get the same questions at the same moment, with a live scoreboard. Most points wins.`,
   timeoutHeading: 'Time per question',
