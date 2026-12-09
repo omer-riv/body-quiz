@@ -1,25 +1,27 @@
 // The Cloudflare Worker in front of the game: /api/scores reads and writes the
 // shared high scores in D1, /api/battles and /battle run battles (each one a
 // Durable Object, worker/battle.ts), /challenge and /api/challenge.png give
-// challenge links their preview, and everything else is the built game in dist/.
+// challenge links their preview, /api/events and /api/stats keep and add up the
+// usage stats (worker/stats.ts), and everything else is the built game in dist/.
 import { BATTLE_PATH, inviteMessage, inviteTitle, isBattleCode, type BattleView } from '../src/battle';
 import { ALL_LIMIT, BOARD_SIZE, ORDERS, PERIODS, cleanName, maxScore, nameKey, parseCategory, periodStart, type Boards, type Entry, type Order, type Period, type Placement, type RoundEntry } from '../src/leaderboard';
 import { CHALLENGE_PATH, challengeQuery, challengeTitle, parseChallenge, shareMessage } from '../src/share';
 import { BattleRoom, battleStub, createRoom, parseCreate, type DurableObjectNamespace } from './battle';
 import { IMAGE_HEIGHT, IMAGE_WIDTH, challengeSvg } from './share';
+import { authorized, parseRange, report, storeEvents } from './stats';
 
 export { BattleRoom };
 
 // Just the parts of the Workers runtime types used here.
-interface D1Result<T> {
+export interface D1Result<T> {
   results: T[];
 }
-interface D1PreparedStatement {
+export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   all<T>(): Promise<D1Result<T>>;
   first<T>(): Promise<T | null>;
 }
-interface D1Database {
+export interface D1Database {
   prepare(sql: string): D1PreparedStatement;
   batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
 }
@@ -30,6 +32,8 @@ export interface Env {
   DB: D1Database;
   BATTLES: DurableObjectNamespace;
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** The stats page's password, a secret: `npx wrangler secret put STATS_PASSWORD`. Without it the page can't be opened. */
+  STATS_PASSWORD?: string;
 }
 
 const VERSION = '0.1.0';
@@ -128,6 +132,30 @@ async function handleScores(request: Request, env: Env): Promise<Response> {
   };
   const placement: Placement = { id, boards, ranks: { week: rank(boards.week), month: rank(boards.month), all: rank(boards.all) } };
   return json(placement, 201);
+}
+
+/** /api/events takes what the game records; Cloudflare says which country it came from. */
+async function handleEvents(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return error(405, 'Method not allowed');
+  let body: unknown;
+  try {
+    // sendBeacon posts it as text/plain, so the type isn't checked.
+    body = JSON.parse(await request.text());
+  } catch {
+    return error(400, 'Expected JSON');
+  }
+  const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? null;
+  return (await storeEvents(env.DB, body, country, Date.now())) ? new Response(null, { status: 204 }) : error(400, 'Invalid events');
+}
+
+/** /api/stats: the stats page's figures, for whoever has the password. */
+async function handleStats(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'GET') return error(405, 'Method not allowed');
+  if (!env.STATS_PASSWORD) return error(503, 'The stats password isn’t set. Run: npx wrangler secret put STATS_PASSWORD');
+  if (!(await authorized(request, env.STATS_PASSWORD))) return error(401, 'Wrong password');
+  const range = parseRange(new URL(request.url).searchParams);
+  if (!range) return error(400, 'Unknown period');
+  return json(await report(env.DB, range.days, range.tz, Date.now()));
 }
 
 /** /api/battles makes a battle; /api/battles/CODE looks at one, and /api/battles/CODE/ws plays it. */
@@ -241,6 +269,14 @@ export default {
       } catch (err) {
         console.error(err);
         return error(500, 'Scores are unavailable');
+      }
+    }
+    if (url.pathname === '/api/events' || url.pathname === '/api/stats') {
+      try {
+        return await (url.pathname === '/api/events' ? handleEvents : handleStats)(request, env);
+      } catch (err) {
+        console.error(err);
+        return error(500, 'Stats are unavailable');
       }
     }
     if (url.pathname === `/${BATTLE_PATH}`) return battlePage(request, env);

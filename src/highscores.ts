@@ -1,5 +1,6 @@
 // The shared high-score tables: talking to /api/scores, and drawing the tables.
 import { h } from './dom';
+import { trackFeature } from './track';
 import { ALL_LIMIT, MAX_NAME_LENGTH, ORDERS, PERIODS, parseCategory, roundName, wouldPlace, type Boards, type Entry, type Order, type Period, type Placement, type RoundEntry } from './leaderboard';
 
 const NAME_KEY = 'body-quiz:name';
@@ -238,6 +239,7 @@ export function summaryScores(category: string, score: number): HTMLElement {
           feedback.textContent = '';
           try {
             const placement = await submitScore(category, name, score);
+            trackFeature('score_submit', category.split(':')[0]);
             saveName(name);
             showTables(placement);
           } catch (err) {

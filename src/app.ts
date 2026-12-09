@@ -1,4 +1,5 @@
 // The game on screen: the menu, a round's questions and answers, and the summary.
+import type { FeatureId, PlayKind, Props, QuestionOutcome } from './analytics';
 import { BATTLE_PATH, canBattle, isBattleCode, type BattleSettings } from './battle';
 import { randomSeed } from './battle-client';
 import { Battle, PLAY_NAMES, battleSetup, type BattleAsk, type BattleHost } from './battle-ui';
@@ -18,6 +19,7 @@ import {
   LAYERS, LAYER_NAMES, LEVEL_NAMES, SYSTEM_NAMES,
   describe, entries, structureOf, type Entry, type Layer, type Level, type SystemId,
 } from './structures';
+import { track, trackFeature, whenLeaving } from './track';
 import { STEPS, Tutorial, cameraMove, type Step, type TutorialEvent } from './tutorial';
 import { View } from './view';
 
@@ -85,6 +87,9 @@ export class App implements BattleHost {
   /** How to play, while it is on, and where it goes when it ends. */
   private tutorial: Tutorial | null = null;
   private afterTutorial: 'menu' | 'play' = 'menu';
+  /** For the usage stats: how the round on screen is played, and when it started. */
+  private playKind: PlayKind = 'solo';
+  private startedAt = 0;
 
   async start(): Promise<void> {
     this.buildMenu();
@@ -98,9 +103,11 @@ export class App implements BattleHost {
         $('loading-bar').style.width = `${Math.round(p * 100)}%`;
       });
     } catch {
+      track('load', { ok: false, ms: Math.round(performance.now()) });
       $('loading-text').textContent = 'The body failed to load. Check your connection and reload.';
       return;
     }
+    track('load', { ok: true, ms: Math.round(performance.now()) });
     $('loading').hidden = true;
     $('credit').textContent = `3D model: ${this.body.credit}.`;
     this.showMenu();
@@ -123,7 +130,9 @@ export class App implements BattleHost {
 
   /** A friend's challenge: their score on a round, and a button to play the same questions. */
   private showChallenge(c: Challenge): void {
+    trackFeature('challenge_open');
     const accept = () => {
+      trackFeature('challenge_accept');
       this.challenge = c;
       this.nextSeed = c.seed;
       // The menu stays on the challenge's round, so Play again is another round like it.
@@ -181,9 +190,15 @@ export class App implements BattleHost {
       else this.startTutorial('play');
     };
     $('how-to').onclick = () => this.startTutorial('menu');
-    $('again').onclick = () => this.play();
+    $('again').onclick = () => {
+      trackFeature('play_again', this.settings.mode);
+      this.play();
+    };
     $('to-menu').onclick = () => this.showMenu();
-    $('open-scores').onclick = () => this.showScores();
+    $('open-scores').onclick = () => {
+      trackFeature('high_scores');
+      this.showScores();
+    };
     $('scores-back').onclick = () => this.showMenu();
     // Safari on iPhone changes the page's height without a resize event, so watch the stage too.
     const refit = new ResizeObserver(() => this.fitMenu());
@@ -192,6 +207,7 @@ export class App implements BattleHost {
     $('scores-filter').onclick = () => this.setScoresFilter($('scores-filter').getAttribute('aria-expanded') !== 'true');
     $('scores-all').onclick = () => {
       this.showingAll = !this.showingAll;
+      if (this.showingAll) trackFeature('scores_all');
       this.setScoresFilter(false);
       this.drawScores();
     };
@@ -274,6 +290,7 @@ export class App implements BattleHost {
           button.setAttribute('aria-pressed', String(!this.showingAll && value === view[key]));
           button.disabled = key === 'system' && !systemsFor(view.mode).includes(value as Category['system']);
           button.onclick = () => {
+            trackFeature('scores_filter', null, key);
             this.scoresView = scoresViewFor({ ...view, [key]: value });
             this.showingAll = false;
             this.drawScores();
@@ -289,6 +306,7 @@ export class App implements BattleHost {
   // ---- A round -------------------------------------------------------------
 
   private stop(): void {
+    this.leaveRound();
     clearTimeout(this.timer);
     this.stopClock();
     this.inBattle = false;
@@ -310,6 +328,46 @@ export class App implements BattleHost {
     clearTimeout(this.coachTimer);
     $('coach').hidden = true;
     this.pointAt(undefined);
+  }
+
+  // ---- Usage stats (src/track.ts) -----------------------------------------
+
+  /** What every event about the round on screen carries. */
+  private roundProps(): Props {
+    const { mode, system, level } = this.current;
+    return { mode: this.playing ?? mode, system, level, play: this.playKind };
+  }
+
+  private roundStarted(play: PlayKind): void {
+    this.playKind = play;
+    this.startedAt = Date.now();
+    track('round_start', this.roundProps());
+    // Closing the app mid-round is the commonest way to leave one.
+    whenLeaving(() => this.leaveRound());
+  }
+
+  private get roundSeconds(): number {
+    return Math.round((Date.now() - this.startedAt) / 1000);
+  }
+
+  /** Records a round left before its end, Explore left, or How to play ended. A battle's end is the battle's to record. */
+  private leaveRound(): void {
+    whenLeaving(null);
+    const tutorial = this.tutorial;
+    if (tutorial) {
+      track('tutorial', tutorial.finished ? { action: 'finish' } : { action: 'skip', step: tutorial.step.id });
+      return;
+    }
+    if (this.inBattle || !this.playing) return;
+    if (this.playing === 'explore') track('round_end', { ...this.roundProps(), seconds: this.roundSeconds });
+    else if (this.round && !this.round.done) {
+      track('round_quit', { ...this.roundProps(), asked: this.round.index + (this.round.resolved ? 1 : 0), seconds: this.roundSeconds });
+    }
+  }
+
+  /** Records the use of a button, unless How to play asked for it. */
+  private used(feature: FeatureId, detail?: string): void {
+    if (!this.tutorial) trackFeature(feature, this.playing, detail);
   }
 
   /** The structures a round of this kind draws its questions from. */
@@ -336,13 +394,16 @@ export class App implements BattleHost {
       $('progress').textContent = '';
       $('score').textContent = '';
       this.frameSystem();
+      this.roundStarted('solo');
       return;
     }
     this.useLevel(level);
     // A challenge's questions, unless the menu has since moved to another kind of round.
     const c = this.challenge;
-    this.seed = this.nextSeed !== null && c && c.mode === mode && c.system === system && c.level === level ? this.nextSeed : randomSeed();
+    const challenged = this.nextSeed !== null && c && c.mode === mode && c.system === system && c.level === level;
+    this.seed = challenged ? this.nextSeed! : randomSeed();
     this.nextSeed = null;
+    this.roundStarted(challenged ? 'challenge' : 'solo');
     this.round = new Round(mode, pickQuestions(this.poolFor(this.settings), makeRng(this.seed)));
     this.frameSystem();
     this.ask();
@@ -461,7 +522,7 @@ export class App implements BattleHost {
       const points = round.results[round.results.length - 1].points;
       this.body.glow('right', target.parts);
       this.toast(`${target.name}  +${points}`, 'right');
-      this.resolved(true);
+      this.resolved('right');
     } else {
       this.body.glow('wrong', group);
       const name = this.current.level === 3 ? describe(part) : structureOf(part, this.current.level)?.name ?? describe(part);
@@ -470,13 +531,13 @@ export class App implements BattleHost {
         clearTimeout(this.timer);
         this.timer = window.setTimeout(() => this.body.glow('wrong', []), 900);
       } else {
-        this.reveal(`That's the ${lower(name)}. Here is the ${lower(target.name)}`);
+        this.reveal(`That's the ${lower(name)}. Here is the ${lower(target.name)}`, 'missed');
       }
     }
   }
 
   /** Shows where the target is, after the tries ran out or the player gave up. */
-  private reveal(message: string): void {
+  private reveal(message: string, how: Exclude<QuestionOutcome, 'right'>): void {
     const target = this.round!.question!.target;
     this.body.setFocus(target.parts);
     this.focused = true;
@@ -484,12 +545,15 @@ export class App implements BattleHost {
     this.body.glow('right', target.parts);
     this.view.flyToParts(target.parts);
     this.toast(message, 'wrong', 0);
-    this.resolved(false);
+    this.resolved(how);
   }
 
   /** After an answer: a right one with nothing to read moves on by itself, anything else waits for Next. */
-  private resolved(correct: boolean): void {
+  private resolved(how: QuestionOutcome): void {
     const round = this.round!;
+    const correct = how === 'right';
+    const result = round.results[round.results.length - 1];
+    track('question', { ...this.roundProps(), structure: result.target.name, outcome: how, points: result.points, misses: result.misses, ms: Date.now() - this.askedAt });
     $('skip').hidden = true;
     if (this.inBattle) return this.battleAnswered(correct);
     $('score').textContent = String(round.score);
@@ -519,11 +583,12 @@ export class App implements BattleHost {
     const target = round.question!.target;
     const outcome = round.answer(name, Date.now() - this.askedAt);
     if (outcome !== 'correct') button.classList.add('wrong');
-    this.showName(target, outcome === 'correct');
+    this.showName(target, outcome === 'correct' ? 'right' : 'missed');
   }
 
   /** Name It, once answered: which name was right. */
-  private showName(target: Entry, correct: boolean): void {
+  private showName(target: Entry, how: QuestionOutcome): void {
+    const correct = how === 'right';
     for (const b of $('options').querySelectorAll('button')) {
       b.disabled = true;
       if (b.textContent === target.name) b.classList.add('right');
@@ -531,7 +596,7 @@ export class App implements BattleHost {
     this.body.glow('pick', []);
     this.body.glow(correct ? 'right' : 'wrong', target.parts);
     $('prompt-text').textContent = target.name;
-    this.resolved(correct);
+    this.resolved(how);
   }
 
   // ---- A battle's round (src/battle-ui.ts says when) ------------------------
@@ -559,6 +624,7 @@ export class App implements BattleHost {
     this.openHud(s.mode, START_LAYERS[s.system], 124);
     $('hud').classList.add('battling');
     this.frameSystem();
+    this.roundStarted('battle');
     this.battleWait('Get ready!');
   }
 
@@ -597,8 +663,8 @@ export class App implements BattleHost {
     if (!this.inBattle || !round || round.resolved) return;
     const target = round.question!.target;
     round.skip();
-    if (isTapped(round.mode)) this.reveal(`Time’s up! Here is the ${lower(target.name)}`);
-    else this.showName(target, false);
+    if (isTapped(round.mode)) this.reveal(`Time’s up! Here is the ${lower(target.name)}`, 'timeout');
+    else this.showName(target, 'timeout');
   }
 
   battleEnd(): void {
@@ -651,6 +717,8 @@ export class App implements BattleHost {
 
   private finish(): void {
     const round = this.round!;
+    track('round_end', { ...this.roundProps(), score: round.score, max: round.maxScore, flawless: round.flawless, seconds: this.roundSeconds });
+    whenLeaving(null);
     const isBest = recordScore(bestKey(this.settings), round.score);
     this.body.clearGlows();
     this.body.setFocus(null);
@@ -680,6 +748,7 @@ export class App implements BattleHost {
         li.firstElementChild!.textContent = result.target.name;
         // Tapping a line shows that structure on the body behind the summary.
         li.onclick = () => {
+          trackFeature('summary_part', this.settings.mode);
           this.body.setFocus(result.target.parts);
           this.body.glow('pick', result.target.parts);
           this.view.flyToParts(result.target.parts);
@@ -781,6 +850,7 @@ export class App implements BattleHost {
 
   /** Shows a structure where it is: its layers on, its parts put back if peeled, lit up, and the camera on it. */
   private showFound(entry: Entry): void {
+    this.used('find_pick');
     this.closeSearch();
     $<HTMLInputElement>('search-input').blur();
     if (this.focused) {
@@ -804,7 +874,11 @@ export class App implements BattleHost {
   private buildHud(): void {
     // In a battle's round the ✕ pauses this screen and offers to leave, since the battle goes on.
     $('quit').onclick = () => (this.battles.inRound ? this.battles.pause() : this.showMenu());
-    $('find').onclick = () => ($('search').hidden ? this.openSearch() : this.closeSearch());
+    $('find').onclick = () => {
+      if (!$('search').hidden) return this.closeSearch();
+      this.used('find');
+      this.openSearch();
+    };
     $('search-input').oninput = () => this.drawFound();
     $('search').onsubmit = (event) => {
       event.preventDefault();
@@ -820,6 +894,7 @@ export class App implements BattleHost {
     };
     $('home').onclick = () => {
       this.view.home();
+      this.used('whole_body');
       this.told({ kind: 'home' });
     };
     $('next').onclick = () => this.advance();
@@ -828,22 +903,26 @@ export class App implements BattleHost {
       if (!round || round.resolved) return;
       const name = round.question!.target.name;
       round.skip();
-      this.reveal(`Here is the ${lower(name)}`);
+      this.used('show_me');
+      this.reveal(`Here is the ${lower(name)}`, 'shown');
     };
     $('peel').onclick = () => {
       this.peeling = !this.peeling;
       $('peel').setAttribute('aria-pressed', String(this.peeling));
+      if (this.peeling) this.used('peel');
       // How to play says it in its own card, where the toast would cover it.
       if (this.peeling && !this.tutorial) this.toast('Tap parts to take them away', '', 1800);
     };
     $('undo').onclick = () => {
       this.body.undoPeel();
       this.drawPeeled();
+      this.used('undo');
       this.told({ kind: 'undo' });
     };
     $('restore').onclick = () => {
       this.body.restore();
       this.drawPeeled();
+      this.used('restore');
       this.told({ kind: 'restore' });
     };
     $('card-focus').onclick = () => {
@@ -852,9 +931,11 @@ export class App implements BattleHost {
       this.body.setFocus(this.focused ? this.selected : null);
       $('card-focus').textContent = this.focused ? 'Show all' : 'Isolate';
       if (this.focused) this.view.flyToParts(this.selected);
+      if (this.focused) this.used('isolate');
       this.told({ kind: 'isolate', on: this.focused });
     };
     $('card-hide').onclick = () => {
+      this.used('hide');
       this.body.peel(this.selected);
       this.drawPeeled();
       this.select(null);
@@ -884,6 +965,7 @@ export class App implements BattleHost {
           const on = !this.body.isLayerOn(layer);
           this.body.setLayer(layer, on);
           button.setAttribute('aria-pressed', String(on));
+          this.used('layer', `${layer}:${on ? 'on' : 'off'}`);
           this.told({ kind: 'layer', layer, on });
         };
         return button;
@@ -902,6 +984,7 @@ export class App implements BattleHost {
     $('find').hidden = true;
     this.useLevel(3);
     this.tutorial = new Tutorial();
+    track('tutorial', { action: 'start', from: after });
     $('prompt-kind').textContent = 'How to play';
     $('score').textContent = '';
     $('coach').hidden = false;
@@ -912,6 +995,7 @@ export class App implements BattleHost {
   private showStep(step: Step): void {
     const tutorial = this.tutorial!;
     const last = tutorial.finished;
+    if (!last) track('tutorial', { action: 'step', step: step.id });
     // Each step starts from where it makes sense: Skin on to take it off, nothing isolated to peel.
     if (step.id === 'layers' && !this.body.isLayerOn('skin')) {
       this.body.setLayer('skin', true);

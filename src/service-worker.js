@@ -55,6 +55,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   url.search = '';
   url.hash = '';
+  // The stats page (/stats) isn't the game's, and needs the network anyway.
+  if (req.mode === 'navigate' && /\/stats(\.html)?$/.test(url.pathname)) return;
   const key = req.mode === 'navigate' ? KEYS.get(PAGE) : KEYS.get(url.href);
   if (!key) return;
   event.respondWith((async () => (await caches.match(key)) ?? fetch(req))());

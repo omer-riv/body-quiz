@@ -2,6 +2,8 @@
 // (src/service-worker.js, built into sw.js), which caches the game so it plays
 // offline, and the menu's Install button where the browser offers one.
 
+import { trackFeature } from './track';
+
 // Not in TypeScript's DOM types: Chrome's and Edge's install prompt.
 interface InstallPromptEvent extends Event {
   prompt(): Promise<unknown>;
@@ -21,12 +23,15 @@ export function setUpPwa(): void {
     e.preventDefault();
     offer = e as InstallPromptEvent;
     button.hidden = false;
+    trackFeature('install_offered');
   });
   window.addEventListener('appinstalled', () => {
+    trackFeature('installed');
     offer = null;
     button.hidden = true;
   });
   button.onclick = () => {
+    trackFeature('install_click');
     // The browser offers its prompt only once.
     offer?.prompt().catch(() => {});
     offer = null;

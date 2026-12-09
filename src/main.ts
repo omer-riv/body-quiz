@@ -1,6 +1,9 @@
 import { App } from './app';
 import { setUpPwa } from './pwa';
+import { startTracking } from './track';
 
+// First, so the visit is recorded before anything else.
+startTracking();
 const app = new App();
 app.start();
 setUpPwa();
