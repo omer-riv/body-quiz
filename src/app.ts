@@ -181,6 +181,10 @@ export class App implements BattleHost {
     $('to-menu').onclick = () => this.showMenu();
     $('open-scores').onclick = () => this.showScores();
     $('scores-back').onclick = () => this.showMenu();
+    // Safari on iPhone changes the page's height without a resize event, so watch the stage too.
+    const refit = new ResizeObserver(() => this.fitMenu());
+    refit.observe($('menu'));
+    refit.observe($('stage'));
     $('scores-filter').onclick = () => this.setScoresFilter($('scores-filter').getAttribute('aria-expanded') !== 'true');
   }
 
@@ -203,9 +207,28 @@ export class App implements BattleHost {
     $('menu').hidden = false;
     this.menuChanged();
     this.body.setLayers(MENU_LAYERS);
-    this.view.inset = { top: 0, bottom: innerWidth < 760 ? $('menu').offsetHeight : 0 };
-    this.view.home();
+    this.menuFit = '';
+    this.fitMenu();
     this.view.autoRotate = true;
+  }
+
+  /** The screen size and menu height the body was last framed for. */
+  private menuFit = '';
+
+  /**
+   * Frames the whole body in the space the menu leaves free: above the sheet
+   * on a phone, beside the panel on a wider screen. It runs again when the
+   * menu changes height (Explore has no level) or the screen changes size,
+   * so the body stays in the middle of that space.
+   */
+  private fitMenu(): void {
+    if ($('menu').hidden) return;
+    const bottom = innerWidth < 760 ? $('menu').offsetHeight : 0;
+    const fit = `${innerWidth}x${innerHeight}:${bottom}`;
+    if (fit === this.menuFit) return;
+    this.menuFit = fit;
+    this.view.inset = { top: 0, bottom };
+    this.view.home();
   }
 
   /** The high scores screen: it opens on the table of the round picked in the menu, and its filter moves it to any other. */
