@@ -48,7 +48,7 @@
       {
         "binding": "DB",
         "database_name": "body-quiz-scores-previews",
-        "database_id": "PREVIEW_DATABASE_ID"
+        "database_id": "363f746a-687b-4421-abd7-2ae7ce66068d"
       }
     ],
     // Each preview gets its own battles, apart from the live game's.
