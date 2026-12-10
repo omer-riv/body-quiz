@@ -113,7 +113,7 @@ The brain's cortex comes as lobes and folds (gyri), not as the regions known by 
 
 ## Deployment
 
-Hosted on Cloudflare Workers at `vitals.smalldetour.app` (and the Worker's `workers.dev` address), connected to this GitHub repository (Workers Builds). The code, the Worker, the database and the browser storage keys still use the old name `body-quiz`, so renaming the game lost nobody's scores or progress. Every push to `main` runs the tests, builds the game and publishes it; if a test fails, nothing is published. Other branches aren't wired up to Cloudflare yet: their build fails and they get no preview URL. `.nvmrc` pins the Node version Cloudflare builds with.
+Hosted on Cloudflare Workers at `vitals.smalldetour.app` (and the Worker's `workers.dev` address), connected to this GitHub repository (Workers Builds). Battle and challenge links always point to `vitals.smalldetour.app` (`SITE_URL` in `src/share.ts`), even from a game opened at the `workers.dev` address; only a game run on your own computer or network makes links to itself. The code, the Worker, the database and the browser storage keys still use the old name `body-quiz`, so renaming the game lost nobody's scores or progress. Every push to `main` runs the tests, builds the game and publishes it; if a test fails, nothing is published. Other branches aren't wired up to Cloudflare yet: their build fails and they get no preview URL. `.nvmrc` pins the Node version Cloudflare builds with.
 
 One-time setup in the Cloudflare dashboard:
 

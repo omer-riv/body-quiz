@@ -2,6 +2,7 @@
 // before joining, and the WebSocket that plays it, which reconnects by itself
 // and keeps this device's clock in step with the server's.
 import { BATTLE_PATH, type BattleSettings, type BattleView, type ClientMessage, type ServerMessage } from './battle';
+import { linkUrl } from './share';
 
 const SECRET_KEY = 'body-quiz:battle-secret';
 const CURRENT_KEY = 'body-quiz:battle';
@@ -42,7 +43,7 @@ export function saveBattle(code: string | null): void {
   }
 }
 
-export const battleUrl = (code: string) => new URL(`${BATTLE_PATH}?b=${code}`, document.baseURI).href;
+export const battleUrl = (code: string) => linkUrl(`${BATTLE_PATH}?b=${code}`, document.baseURI);
 
 const TIMEOUT_MS = 8000;
 
