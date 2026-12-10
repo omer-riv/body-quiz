@@ -113,14 +113,15 @@ The brain's cortex comes as lobes and folds (gyri), not as the regions known by 
 
 ## Deployment
 
-Hosted on Cloudflare Workers at `vitals.smalldetour.app` (and the Worker's `workers.dev` address), connected to this GitHub repository (Workers Builds). The code, the Worker, the database and the browser storage keys still use the old name `body-quiz`, so renaming the game lost nobody's scores or progress. Every push to `main` runs the tests, builds the game and publishes it; if a test fails, nothing is published. Other branches aren't wired up to Cloudflare yet: their build fails and they get no preview URL. `.nvmrc` pins the Node version Cloudflare builds with.
+Hosted on Cloudflare Workers at `vitals.smalldetour.app` (and the Worker's `workers.dev` address), connected to this GitHub repository (Workers Builds). The code, the Worker, the database and the browser storage keys still use the old name `body-quiz`, so renaming the game lost nobody's scores or progress. Every push to `main` runs the tests, builds the game and publishes it; if a test fails, nothing is published. Every push to another branch runs the same tests and build, then makes that branch a preview with `wrangler preview`, so a feature can be tried live before it is merged; the address is on the build in the dashboard and on the branch's commit in GitHub. A preview has its own high scores and battles: its scores go to a separate database, `body-quiz-scores-previews`, and its battles are apart from the live game's. It doesn't have the stats page's password until it is set with `npx wrangler preview secret put STATS_PASSWORD`. Previews are served under `vitals.smalldetour.app` too (`previews_enabled` on its route), so they open on the carriers that don't resolve `workers.dev`. `.nvmrc` pins the Node version Cloudflare builds with.
 
 One-time setup in the Cloudflare dashboard:
 
 1. **Workers & Pages → Create → Import a repository**, pick `omer-riv/body-quiz`.
 2. Project name `body-quiz` (must match `name` in `wrangler.jsonc`).
 3. Build command `npm test && npm run build`, deploy command `npx wrangler deploy`.
-4. Production branch `main`; turn on **builds for non-production branches** for preview URLs.
+4. Production branch `main`; turn on **Builds for Preview branches**, with build command `npm test && npm run build` and preview command `npx wrangler preview`.
+5. Create the previews' database once (**Storage & Databases → D1 → Create**, or `npx wrangler d1 create body-quiz-scores-previews`) and put its ID in `previews.d1_databases` in `wrangler.jsonc`.
 
 `wrangler.jsonc` sets up a small Worker (`worker/index.ts`) that answers `/api/scores`, `/api/battles`, `/api/events`, `/api/stats` and `/api/health`, gives battle links (`/battle?b=…`) their preview, and serves `dist/` for everything else.
 
@@ -128,7 +129,7 @@ Battles run in [Durable Objects](https://developers.cloudflare.com/durable-objec
 
 A battle link opens the game's page with [Open Graph](https://ogp.me/) tags added by the Worker, so the link's preview in a chat says who the battle is from and which round it is. It has no picture.
 
-High scores are stored in a [D1](https://developers.cloudflare.com/d1/) database named `body-quiz-scores`, bound to the Worker as `DB`. `wrangler deploy` creates it on the first deploy (or binds it if it already exists), and the Worker creates its table on first use, so there is no setup step. If the build can't create databases, create it once with `npx wrangler d1 create body-quiz-scores` and add the `database_id` it prints to `wrangler.jsonc`. Preview builds of other branches use the same database.
+High scores are stored in a [D1](https://developers.cloudflare.com/d1/) database named `body-quiz-scores`, bound to the Worker as `DB`. `wrangler deploy` creates it on the first deploy (or binds it if it already exists), and the Worker creates its table on first use, so there is no setup step. If the build can't create databases, create it once with `npx wrangler d1 create body-quiz-scores` and add the `database_id` it prints to `wrangler.jsonc`. Previews use their own database, `body-quiz-scores-previews`, so test scores never reach the real tables.
 
 To look at or clean up scores: `npx wrangler d1 execute body-quiz-scores --remote --command "SELECT * FROM scores ORDER BY created_at DESC LIMIT 20"`, and `DELETE FROM scores WHERE id = …` to remove one.
 

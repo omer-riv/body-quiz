@@ -27,7 +27,7 @@ npm test
 npm run typecheck
 ```
 
-`npm test` doesn't open a browser. After changing what is drawn or tapped, run `npm run dev` and look; for anything touching high scores, battles or offline play, use `npm run serve` (the README's Development section says why).
+`npm test` doesn't open a browser. After changing what is drawn or tapped, run `npm run dev` and look; for anything touching high scores, battles or offline play, use `npm run serve` (the README's Development section says why). Every pushed branch also gets a live preview (the README's Deployment section says where): give its address with the pull request.
 
 ## Adding things
 
@@ -45,7 +45,3 @@ npm run typecheck
 - Ask follow-up questions before starting, and again whenever a choice comes up that the request doesn't settle, to check you and the user agree on what to build. Don't guess at what they want.
 - Make every feature on its own branch and open a pull request for it, one feature per pull request.
 - Before merging, rebase the branch on the latest `main` (`git fetch origin main && git rebase origin/main`), run the checks again, and push.
-
-## Known failures
-
-- The Cloudflare build fails on every branch but `main` (see the README's Deployment section). On a pull request that failure isn't caused by the change: don't try to fix it there, and run the checks above locally instead.
