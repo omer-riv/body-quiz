@@ -60,6 +60,8 @@ There are no accounts. When a round's score would make the top 10 of any of the 
 
 **High scores** on the menu opens the table for the mode, system and level picked there (the Find It table when the mode is Explore). The screen names the table it is on, and **Filter** opens the modes, systems and levels to move to any other table. That doesn't change the round picked in the menu.
 
+**Show all**, beside Filter, lists every score on the tables in the period instead, whatever its round: each row names its round, newest first, or highest first with **Highest**. It opens on This month and holds at most 200 scores. Only scores that made a table are there, since the game sends no others. Picking a table in Filter goes back to that table.
+
 Since anyone can type any name, the tables are on trust: the server only turns away scores no round could reach, which is more than 150 points a question, speed bonus included (1500 for most rounds, 900 for Brain at Easy). Scores from before the speed bonus, which stopped at 100 a question, are still on the tables. Names are tidied to single spaces, without control characters, at most 20 characters.
 
 When the scores can't be reached, the game plays as usual: the summary leaves the tables out, and the high scores screen says they aren't available.

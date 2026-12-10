@@ -5,7 +5,7 @@ import { Battle, PLAY_NAMES, battleSetup, type BattleAsk, type BattleHost } from
 import { Body, type Part } from './body';
 import { clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
-import { scoreTables, summaryScores } from './highscores';
+import { allScores, scoreTables, summaryScores } from './highscores';
 import { BOARD_SYSTEMS, LEVELS, RANKED_MODES, categoryFor, categoryOf, roundName, scoresViewFor, systemName, systemsFor, type Category } from './leaderboard';
 import { makeRng } from './rng';
 import { MAX_SPEED_BONUS } from './scoring';
@@ -64,6 +64,8 @@ export class App implements BattleHost {
   private clockTimer = 0;
   /** The table the high scores screen is on. */
   private scoresView: Category = scoresViewFor(this.settings);
+  /** Whether the high scores screen lists every round's scores (Show all) instead of one table. */
+  private showingAll = false;
   private playing: ModeId | null = null;
   /** Every structure of the round's level, by name and by part. */
   private byName = new Map<string, Entry>();
@@ -186,6 +188,11 @@ export class App implements BattleHost {
     refit.observe($('menu'));
     refit.observe($('stage'));
     $('scores-filter').onclick = () => this.setScoresFilter($('scores-filter').getAttribute('aria-expanded') !== 'true');
+    $('scores-all').onclick = () => {
+      this.showingAll = !this.showingAll;
+      this.setScoresFilter(false);
+      this.drawScores();
+    };
   }
 
   private menuChanged(): void {
@@ -234,6 +241,7 @@ export class App implements BattleHost {
   /** The high scores screen: it opens on the table of the round picked in the menu, and its filter moves it to any other. */
   private showScores(): void {
     this.scoresView = scoresViewFor(this.settings);
+    this.showingAll = false;
     $('menu').hidden = true;
     $('scores').hidden = false;
     this.setScoresFilter(false);
@@ -247,20 +255,25 @@ export class App implements BattleHost {
     $('scores-filter').setAttribute('aria-expanded', String(open));
   }
 
-  /** The table on show, named above it, and the filter's choices. They don't change the round picked in the menu. */
+  /**
+   * The table on show, named above it, and the filter's choices; or with Show
+   * all, every round's scores. They don't change the round picked in the menu.
+   */
   private drawScores(): void {
     const view = this.scoresView;
-    $('scores-round').textContent = roundName(view);
-    $('scores-tables').replaceChildren(scoreTables(categoryOf(view.mode, view.system, view.level)));
+    $('scores-all').setAttribute('aria-pressed', String(this.showingAll));
+    $('scores-round').textContent = this.showingAll ? 'All rounds' : roundName(view);
+    $('scores-tables').replaceChildren(this.showingAll ? allScores() : scoreTables(categoryOf(view.mode, view.system, view.level)));
     const choice = <K extends keyof Category>(host: string, key: K, values: readonly Category[K][], label: (v: Category[K]) => string) =>
       $(host).replaceChildren(
         ...values.map((value) => {
           const button = document.createElement('button');
           button.textContent = label(value);
-          button.setAttribute('aria-pressed', String(value === view[key]));
+          button.setAttribute('aria-pressed', String(!this.showingAll && value === view[key]));
           button.disabled = key === 'system' && !systemsFor(view.mode).includes(value as Category['system']);
           button.onclick = () => {
             this.scoresView = scoresViewFor({ ...view, [key]: value });
+            this.showingAll = false;
             this.drawScores();
           };
           return button;
