@@ -27,6 +27,9 @@
       "database_name": "body-quiz-scores"
     }
   ],
+  // The stats page's password (/stats) is a secret, not set here:
+  //   npx wrangler secret put STATS_PASSWORD
+  // Locally, `npm run serve` reads it from .dev.vars.
   // Each battle is a Durable Object (worker/battle.ts): it keeps the players'
   // live connections and the battle's clock.
   "durable_objects": {

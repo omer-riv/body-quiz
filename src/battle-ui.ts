@@ -17,11 +17,12 @@ import {
   type PlayerView,
   type ServerMessage,
 } from './battle';
+import { track, trackFeature } from './track';
 import { BattleSocket, battleUrl, createBattle, deviceSecret, peekBattle, randomSeed, saveBattle, savedBattle } from './battle-client';
 import { h } from './dom';
 import { battlePlan, type BattlePlan, type Question } from './game';
 import { saveName, savedName } from './highscores';
-import { MAX_NAME_LENGTH, cleanName, type Category } from './leaderboard';
+import { MAX_NAME_LENGTH, cleanName, maxScore, type Category } from './leaderboard';
 import { makeRng } from './rng';
 import type { Entry } from './structures';
 
@@ -225,6 +226,8 @@ export class Battle {
   private paused = false;
   private online = true;
   private wantRematch = false;
+  /** The battle whose end was recorded for the usage stats. */
+  private ended = '';
 
   constructor(private readonly host: BattleHost) {}
 
@@ -236,6 +239,7 @@ export class Battle {
   /** Makes a battle from the menu's round, and opens its lobby. */
   async create(s: BattleSettings, name: string): Promise<void> {
     const code = await createBattle(s, randomSeed(), name);
+    trackFeature('battle_create', s.mode);
     saveName(name);
     await this.open(code, name);
   }
@@ -283,6 +287,7 @@ export class Battle {
 
   /** Leaves the battle for good and goes back to the menu. */
   leave(): void {
+    trackFeature('battle_leave', this.view?.settings.mode);
     this.socket?.send({ t: 'leave' });
     saveBattle(null);
     this.close();
@@ -388,6 +393,7 @@ export class Battle {
       return this.message(TEXT.mismatch);
     }
     if (view.phase === 'done') {
+      this.recordEnd(view);
       this.clearTimers();
       this.hideCountdown();
       this.host.battleEnd();
@@ -533,7 +539,9 @@ export class Battle {
     const full = view.players.length >= MAX_PLAYERS;
     const join = () => {
       const name = value();
-      if (name) this.connect(code, name);
+      if (!name) return;
+      trackFeature('battle_join', view.settings.mode);
+      this.connect(code, name);
     };
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') join();
@@ -588,11 +596,25 @@ export class Battle {
       h('h2', null, TEXT.players(view.players.length)),
       h('ul', { class: 'battle-players' }, view.players.map((p) => h('li', { class: p.connected ? '' : 'off' }, playerTags(view, p, this.you)))),
       isHost
-        ? h('button', { class: 'primary', disabled: !this.online, onclick: () => this.socket?.send({ t: 'start' }) }, TEXT.start)
+        ? h('button', { class: 'primary', disabled: !this.online, onclick: () => this.startBattle(view) }, TEXT.start)
         : h('p', { class: 'battle-intro' }, TEXT.waitingForHost(host?.name ?? TEXT.aFriend)),
       isHost && view.players.length < 2 && h('p', { class: 'scores-note' }, TEXT.waitingAlone),
       h('button', { class: 'ghost', onclick: () => this.leave() }, TEXT.leave),
     );
+  }
+
+  private startBattle(view: BattleView): void {
+    trackFeature('battle_start', view.settings.mode);
+    this.socket?.send({ t: 'start' });
+  }
+
+  /** For the usage stats: this player's end of the battle, once. */
+  private recordEnd(view: BattleView): void {
+    const mine = view.standings.find((s) => s.id === this.you);
+    if (!mine || this.ended === view.code) return;
+    this.ended = view.code;
+    const { mode, system, level } = view.settings;
+    track('round_end', { mode, system, level, play: 'battle', score: mine.score, max: maxScore(view.settings), place: mine.place, players: view.standings.length });
   }
 
   /** The final standings; `live` when this player is in the battle and can ask for a rematch. */
@@ -608,6 +630,7 @@ export class Battle {
     const rematch = h('button', { class: 'primary' }, view.rematch ? TEXT.joinRematch : this.wantRematch ? TEXT.settingUpRematch : TEXT.rematch);
     rematch.disabled = this.wantRematch && !view.rematch;
     rematch.addEventListener('click', async () => {
+      trackFeature('rematch', view.settings.mode);
       this.wantRematch = true;
       if (view.rematch) return this.open(view.rematch, this.name || savedName());
       rematch.disabled = true;

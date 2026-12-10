@@ -66,6 +66,24 @@ Since anyone can type any name, the tables are on trust: the server only turns a
 
 When the scores can't be reached, the game plays as usual: the summary leaves the tables out, and the high scores screen says they aren't available.
 
+## Usage stats
+
+A page for the game's owner, at [`/stats`](https://vitals.smalldetour.app/stats), shows how the game is used: players and visits a day, who comes back, which modes, systems and levels are played and how often rounds are finished, which buttons and tools people use, which structures are hardest, how far people get in How to play, when they play, on what, from where, and how long the body takes to load. Nothing in the game links to it, and it asks for a password.
+
+The password is a secret of the Worker, set once (and changed the same way):
+
+```sh
+npx wrangler secret put STATS_PASSWORD
+```
+
+Until it is set, the page says so and shows nothing. Pick a long one: anyone can find the page. The page remembers it in that browser until **Log out**. On the way in it offers to leave that browser's own play out of the stats, and the box at the top switches that later.
+
+**What is recorded.** The game sends small events to `/api/events` (`src/track.ts`; the list is `EVENTS` in `src/analytics.ts`): opening the game, the body loading, each round started, finished or left, each question's structure, result and time, the buttons used, and How to play's steps. Each carries a random id kept in the browser, so a player can be counted once and seen coming back, and one for the visit; with it go the kind of device, whether the game runs as an installed app, and the country Cloudflare tells the Worker. No names, IP addresses or high-score names are kept with them. The Worker stores them in the same D1 database as the high scores, in a table `events` it creates on first use, and `/api/stats` adds them up for the page. Days and hours are in the viewer's time zone.
+
+Events wait in the browser and go a few seconds after they happen, so a round played offline is counted once the game is back online, and what didn't go before the app closed goes on the next visit. Like the high scores, they are on trust: anyone could post made-up ones. `npm run dev` records nothing; `npm run serve` records into the local database.
+
+To look at the raw events: `npx wrangler d1 execute body-quiz-scores --remote --command "SELECT * FROM events ORDER BY at DESC LIMIT 20"`. To clear them: `DELETE FROM events`.
+
 ## Development
 
 ```sh
@@ -76,6 +94,8 @@ npm run typecheck
 npm run build       # production build in dist/
 npm run serve       # build, then run it with the Worker and a local database, so high scores and battles work
 ```
+
+For the stats page in `npm run serve`, put a password in a file `.dev.vars` (it is ignored by git): `STATS_PASSWORD=something`, then open <http://localhost:8787/stats>.
 
 `npm run dev` runs the game without the Worker, so there are no high scores in it and battles can't be made, and without the service worker, so nothing is cached. To try the app offline, use `npm run build && npm run preview` or `npm run serve`. `npm run serve` is at <http://localhost:8787/>, with its local D1 database in `.wrangler/`. To try a battle, open it in two browser windows, one of them private (each window is one player).
 
@@ -102,7 +122,7 @@ One-time setup in the Cloudflare dashboard:
 3. Build command `npm test && npm run build`, deploy command `npx wrangler deploy`.
 4. Production branch `main`; turn on **builds for non-production branches** for preview URLs.
 
-`wrangler.jsonc` sets up a small Worker (`worker/index.ts`) that answers `/api/scores`, `/api/battles` and `/api/health`, gives battle links (`/battle?b=…`) their preview, and serves `dist/` for everything else.
+`wrangler.jsonc` sets up a small Worker (`worker/index.ts`) that answers `/api/scores`, `/api/battles`, `/api/events`, `/api/stats` and `/api/health`, gives battle links (`/battle?b=…`) their preview, and serves `dist/` for everything else.
 
 Battles run in [Durable Objects](https://developers.cloudflare.com/durable-objects/): one per battle, bound to the Worker as `BATTLES` (class `BattleRoom` in `worker/battle.ts`, declared with a migration in `wrangler.jsonc`, so `wrangler deploy` creates it). Each one keeps its players' WebSockets and the battle's state, and wakes itself with an alarm when a question's time is up. It uses the WebSocket Hibernation API, so a battle waiting on its players isn't billed for the wait. Lobbies nobody starts are deleted after a day, and finished battles after a week. Durable Objects with SQLite storage are available on the Workers Free plan too.
 
@@ -138,6 +158,10 @@ To look at or clean up scores: `npx wrangler d1 execute body-quiz-scores --remot
 | `src/battle.ts` | Battle rules, shared by the game and the Worker: the lobby, the clock, answers, tiebreaks, standings, settings |
 | `src/battle-client.ts` | The game's side of a battle's connection: making and looking up battles, and the WebSocket, with reconnecting and clock sync |
 | `src/battle-ui.ts` | Battle screens (setup, invitation, lobby, countdown, live scoreboard, results) and following the battle as it goes |
+| `src/analytics.ts` | Usage stats rules shared by the game, the Worker and the stats page: the events, checking a batch of them, and what the report holds |
+| `src/track.ts` | Recording what players do: the queue kept in the browser, and sending it to `/api/events` |
+| `stats.html`, `src/stats.ts`, `src/stats.css` | The usage stats page at `/stats`, built as a second page next to the game |
+| `worker/stats.ts` | Storing events in D1, adding them up for `/api/stats`, and checking its password |
 | `src/dom.ts` | A small element builder for the screens built in code |
 | `src/icons.ts` | The menu's icons, from [Lucide](https://lucide.dev) (ISC licence, its notice is in the file) |
 | `worker/index.ts` | Cloudflare Worker: the `/api/scores` endpoint over D1, battles, link previews for battles and challenges, and the game's files |

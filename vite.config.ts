@@ -10,6 +10,9 @@ function filesIn(dir: string): string[] {
     .map((d) => relative(dir, join(d.parentPath, d.name)).split('\\').join('/'));
 }
 
+/** The stats page (stats.html) and what only it uses: not cached for offline play, since players never open it. */
+const STATS_ONLY = /^(stats\.html$|assets\/stats-)/;
+
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex').slice(0, 12);
 
 /**
@@ -30,7 +33,7 @@ function serviceWorker(): Plugin {
     generateBundle(_, bundle) {
       const files: [string, string][] = [];
       for (const out of Object.values(bundle)) {
-        if (out.fileName.endsWith('.map')) continue;
+        if (out.fileName.endsWith('.map') || STATS_ONLY.test(out.fileName)) continue;
         files.push([out.fileName, hash(out.type === 'chunk' ? out.code : out.source)]);
       }
       for (const path of filesIn(publicDir)) files.push([path, hash(readFileSync(join(publicDir, path)))]);
@@ -44,6 +47,10 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   // Relative asset paths, so the built game works from any folder or static host.
   base: './',
-  build: { chunkSizeWarningLimit: 1500 },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    // Two pages: the game, and the usage stats at /stats.
+    rollupOptions: { input: { main: 'index.html', stats: 'stats.html' } },
+  },
   plugins: [serviceWorker()],
 });

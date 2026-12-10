@@ -1,6 +1,7 @@
 // Sharing a score as a challenge link, opening one, and how a round did against it.
 import { h } from './dom';
 import { saveName, savedName } from './highscores';
+import { trackFeature } from './track';
 import { MAX_NAME_LENGTH, cleanName } from './leaderboard';
 import { A_FRIEND, CHALLENGE_PATH, beatLine, challengeQuery, challengeRound, shareMessage, type Challenge } from './share';
 
@@ -112,6 +113,7 @@ export function shareBox(challenge: Omit<Challenge, 'name'>): HTMLElement {
   };
 
   const open = () => {
+    trackFeature('challenge_share', challenge.mode);
     const name = savedName();
     if (name) void share(name);
     else askName();
