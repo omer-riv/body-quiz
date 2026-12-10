@@ -6,6 +6,34 @@ import { categoryFor, cleanName, maxScore, parseCategory, roundLength, roundName
 /** The page a challenge link opens, next to the game's index.html. */
 export const CHALLENGE_PATH = 'challenge';
 
+/** The game's own address, which every link a player sends points to. */
+export const SITE_URL = 'https://vitals.smalldetour.app/';
+
+/** The Worker's name, which its workers.dev addresses start with. */
+const WORKER = 'body-quiz';
+
+/**
+ * The address a link from the page at `base` points to. A page at a
+ * workers.dev address, which some mobile carriers can't reach, links to the
+ * same game under the game's own domain: the live game to SITE_URL, a branch's
+ * preview (`<branch>-body-quiz.<account>.workers.dev`) to
+ * `<branch>.vitals.smalldetour.app`, since its battles are its own. Any other
+ * page (the domain, a preview under it, a game run locally) links to itself.
+ */
+export function siteFor(base: string): string {
+  const host = new URL(base).hostname;
+  if (!host.endsWith('.workers.dev')) return base;
+  const label = host.split('.')[0];
+  const branch = label.endsWith(`-${WORKER}`) ? label.slice(0, -WORKER.length - 1) : '';
+  if (!branch) return SITE_URL;
+  const site = new URL(SITE_URL);
+  site.hostname = `${branch}.${site.hostname}`;
+  return site.href;
+}
+
+/** A link to `path` (a battle or a challenge) from the page at `base`. */
+export const linkUrl = (path: string, base: string) => new URL(path, siteFor(base)).href;
+
 export interface Challenge extends Category {
   /** The seed the round's questions were drawn with, so the friend gets the same ones in the same order. */
   seed: number;

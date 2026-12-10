@@ -3,7 +3,7 @@ import { h } from './dom';
 import { saveName, savedName } from './highscores';
 import { trackFeature } from './track';
 import { MAX_NAME_LENGTH, cleanName } from './leaderboard';
-import { A_FRIEND, CHALLENGE_PATH, beatLine, challengeQuery, challengeRound, shareMessage, type Challenge } from './share';
+import { A_FRIEND, CHALLENGE_PATH, beatLine, challengeQuery, challengeRound, linkUrl, shareMessage, type Challenge } from './share';
 
 const TEXT = {
   challengeFrom: (name: string) => `A challenge from ${name}`,
@@ -21,7 +21,7 @@ const TEXT = {
   lost: (name: string, score: string) => `${name} is still ahead with ${score}. Try again?`,
 };
 
-export const challengeUrl = (c: Challenge) => new URL(`${CHALLENGE_PATH}?${challengeQuery(c)}`, document.baseURI).href;
+export const challengeUrl = (c: Challenge) => linkUrl(`${CHALLENGE_PATH}?${challengeQuery(c)}`, document.baseURI);
 
 /** The screen a challenge link opens: whose score, on which round, and a button to play it. */
 export function challengeScreen(c: Challenge, onAccept: () => void, onDecline: () => void): HTMLElement {
