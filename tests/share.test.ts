@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { pickQuestions } from '../src/game';
 import { maxScore } from '../src/leaderboard';
 import { makeRng } from '../src/rng';
-import { challengeQuery, challengeTitle, isChallengeRound, parseChallenge, shareMessage, type Challenge } from '../src/share';
+import { challengeQuery, challengeTitle, isChallengeRound, linkUrl, parseChallenge, shareMessage, type Challenge } from '../src/share';
 import { entries, type PartInfo } from '../src/structures';
 import worker, { withPreview, type Env } from '../worker/index';
 import { IMAGE_HEIGHT, IMAGE_WIDTH, challengeSvg } from '../worker/share';
@@ -15,6 +15,13 @@ const parse = (c: Challenge) => parseChallenge(new URLSearchParams(challengeQuer
 const query = (q: Record<string, string>) => parseChallenge(new URLSearchParams({ mode: 'find', system: 'skeleton', level: '1', seed: '7', score: '500', ...q }));
 
 describe('challenge links', () => {
+  it('point to the game\'s domain, unless it is being developed locally', () => {
+    expect(linkUrl('challenge?seed=1', 'https://body-quiz.someone.workers.dev/')).toBe('https://vitals.smalldetour.app/challenge?seed=1');
+    expect(linkUrl('battle?b=ABCD', 'https://vitals.smalldetour.app/battle?b=WXYZ')).toBe('https://vitals.smalldetour.app/battle?b=ABCD');
+    expect(linkUrl('battle?b=ABCD', 'http://localhost:5173/')).toBe('http://localhost:5173/battle?b=ABCD');
+    expect(linkUrl('battle?b=ABCD', 'http://192.168.1.20:5173/')).toBe('http://192.168.1.20:5173/battle?b=ABCD');
+  });
+
   it('read back what they were written from', () => {
     expect(parse(base)).toEqual(base);
     const beat: Challenge = { ...base, mode: 'function', system: 'brain', level: 3, seed: 0xffffffff, name: '', beat: { name: 'Dana', score: 900 } };

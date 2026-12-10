@@ -6,6 +6,23 @@ import { categoryFor, cleanName, maxScore, parseCategory, roundLength, roundName
 /** The page a challenge link opens, next to the game's index.html. */
 export const CHALLENGE_PATH = 'challenge';
 
+/** The game's own address, which every link a player sends points to. */
+export const SITE_URL = 'https://vitals.smalldetour.app/';
+
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|.+\.local)$/;
+
+/**
+ * Where a link to `path` (a battle or a challenge) points, from the page at
+ * `base`. Always the game's own domain, even when it was opened at its
+ * workers.dev address, which some mobile carriers can't reach; a game being
+ * developed on this computer or network keeps its own address, so its links
+ * open the battles it made.
+ */
+export function linkUrl(path: string, base: string): string {
+  const site = LOCAL_HOST.test(new URL(base).hostname) ? base : SITE_URL;
+  return new URL(path, site).href;
+}
+
 export interface Challenge extends Category {
   /** The seed the round's questions were drawn with, so the friend gets the same ones in the same order. */
   seed: number;
