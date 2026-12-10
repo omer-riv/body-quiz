@@ -139,6 +139,7 @@ To look at or clean up scores: `npx wrangler d1 execute body-quiz-scores --remot
 | `src/battle-client.ts` | The game's side of a battle's connection: making and looking up battles, and the WebSocket, with reconnecting and clock sync |
 | `src/battle-ui.ts` | Battle screens (setup, invitation, lobby, countdown, live scoreboard, results) and following the battle as it goes |
 | `src/dom.ts` | A small element builder for the screens built in code |
+| `src/icons.ts` | The menu's icons, from [Lucide](https://lucide.dev) (ISC licence, its notice is in the file) |
 | `worker/index.ts` | Cloudflare Worker: the `/api/scores` endpoint over D1, battles, link previews for battles and challenges, and the game's files |
 | `worker/share.ts` | The image in a challenge link's preview, drawn as SVG |
 | `worker/render.ts` | Turns that SVG into a PNG with resvg (WebAssembly) and the Rubik font |

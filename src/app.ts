@@ -6,6 +6,7 @@ import { Body, type Part } from './body';
 import { clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
+import { icon } from './icons';
 import { BOARD_SYSTEMS, LEVELS, RANKED_MODES, categoryFor, categoryOf, roundName, scoresViewFor, systemName, systemsFor, type Category } from './leaderboard';
 import { makeRng } from './rng';
 import { MAX_SPEED_BONUS } from './scoring';
@@ -168,11 +169,12 @@ export class App implements BattleHost {
       if (!systemsFor(mode).includes(s.system)) s.system = systemsFor(mode)[0];
     };
     setMode(s.mode);
-    choice('modes', MODES, (m) => `${MODE_NAMES[m]}<small>${MODE_HINTS[m]}</small>`, () => s.mode, setMode);
-    choice<SystemId | 'all'>('systems', BOARD_SYSTEMS, systemName, () => s.system, (v) => (s.system = v), (v) => systemsFor(s.mode).includes(v));
+    choice('modes', MODES, (m) => `${icon(m)}<span>${MODE_NAMES[m]}<small>${MODE_HINTS[m]}</small></span>`, () => s.mode, setMode);
+    choice<SystemId | 'all'>('systems', BOARD_SYSTEMS, (v) => icon(v) + systemName(v), () => s.system, (v) => (s.system = v), (v) => systemsFor(s.mode).includes(v));
     choice<Level>('levels', [1, 2, 3], (l) => LEVEL_NAMES[l], () => s.level, (l) => (s.level = l));
-    choice<'solo' | 'battle'>('plays', ['solo', 'battle'], (v) => PLAY_NAMES[v], () => (this.playBattle ? 'battle' : 'solo'), (v) => (this.playBattle = v === 'battle'));
+    choice<'solo' | 'battle'>('plays', ['solo', 'battle'], (v) => icon(v) + PLAY_NAMES[v], () => (this.playBattle ? 'battle' : 'solo'), (v) => (this.playBattle = v === 'battle'));
     for (const draw of draws) draw();
+    for (const [id, name] of [['open-scores', 'scores'], ['how-to', 'help'], ['install', 'install']] as const) $(id).insertAdjacentHTML('afterbegin', icon(name));
     $('start').onclick = () => {
       if (this.playBattle && canBattle(s)) this.openOverlay(battleSetup(s, (settings, name) => this.battles.create(settings, name), () => this.showMenu()));
       else if (tutorialSeen()) this.play();
