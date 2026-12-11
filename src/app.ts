@@ -4,6 +4,7 @@ import { BATTLE_PATH, canBattle, isBattleCode, type BattleSettings } from './bat
 import { randomSeed } from './battle-client';
 import { Battle, PLAY_NAMES, battleSetup, type BattleAsk, type BattleHost } from './battle-ui';
 import { Body, type Part } from './body';
+import { showShortcutTips } from './dom';
 import { clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
@@ -943,7 +944,22 @@ export class App implements BattleHost {
     };
     $('coach-skip').onclick = () => this.endTutorial();
     $('coach-go').onclick = () => this.endTutorial();
+    document.addEventListener('keydown', (event) => this.shortcut(event));
+    showShortcutTips();
     this.watchCamera();
+  }
+
+  /** On a keyboard, P switches Peel and Enter goes on to the next question, as their buttons do. */
+  private shortcut(event: KeyboardEvent): void {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('input, textarea, select, [contenteditable]')) return;
+    if ($('hud').hidden || !$('battle').hidden) return;
+    const button = event.key === 'Enter' ? $('next') : event.key.toLowerCase() === 'p' ? $('peel') : null;
+    if (!button || button.hidden) return;
+    // Enter would also press whichever button has focus.
+    event.preventDefault();
+    button.click();
   }
 
   /** Shows Undo and Put back while anything is peeled. */

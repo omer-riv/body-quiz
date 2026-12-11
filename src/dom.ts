@@ -14,3 +14,26 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<s
   for (const child of children.flat()) if (child) el.append(child);
   return el;
 }
+
+/**
+ * Shows a button's keyboard shortcut when the mouse is over it: its `data-tip`
+ * and the key in `aria-keyshortcuts`. The browser's own tooltip comes too late
+ * to be noticed, and a tap on a phone has no hover, so this is for computers.
+ */
+export function showShortcutTips(): void {
+  const tip = h('div', { id: 'tip', role: 'tooltip', hidden: true });
+  document.body.append(tip);
+  const hide = () => (tip.hidden = true);
+  document.addEventListener('pointerover', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>('[data-tip][aria-keyshortcuts]');
+    if (!button || event.pointerType !== 'mouse') return hide();
+    tip.replaceChildren(button.dataset.tip!, h('kbd', null, button.getAttribute('aria-keyshortcuts')!));
+    tip.hidden = false;
+    const box = button.getBoundingClientRect();
+    const left = Math.min(Math.max(8, box.left + box.width / 2 - tip.offsetWidth / 2), innerWidth - tip.offsetWidth - 8);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${box.top - tip.offsetHeight - 8}px`;
+  });
+  document.addEventListener('pointerdown', hide);
+  document.addEventListener('keydown', hide);
+}
