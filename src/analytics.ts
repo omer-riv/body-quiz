@@ -38,6 +38,7 @@ export const FEATURES = {
   show_me: 'Show me',
   summary_part: 'Summary: tapped a structure',
   play_again: 'Play again',
+  menu_options: 'Menu: opened the round options (phone)',
   high_scores: 'High scores (menu)',
   scores_filter: 'High scores filter',
   scores_all: 'High scores: Show all',

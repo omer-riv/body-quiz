@@ -9,7 +9,7 @@ import { clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
 import { icon } from './icons';
-import { BOARD_SYSTEMS, LENGTHS, LENGTH_NAMES, LEVELS, RANKED_MODES, categoryFor, categoryOf, fitLength, lengthsFor, roundLength, roundName, scoresViewFor, systemName, systemsFor, type Category, type RoundLength } from './leaderboard';
+import { BOARD_SYSTEMS, LENGTHS, LENGTH_NAMES, LEVELS, RANKED_MODES, categoryFor, categoryOf, fitLength, lengthsFor, questionsName, roundLength, roundName, scoresViewFor, systemName, systemsFor, type Category, type RoundLength } from './leaderboard';
 import { makeRng } from './rng';
 import { MAX_SPEED_BONUS } from './scoring';
 import { search, searchable } from './search';
@@ -98,6 +98,7 @@ export class App implements BattleHost {
   async start(): Promise<void> {
     this.buildMenu();
     this.buildHud();
+    this.setOptionsOpen(false);
     this.body.setLayers(MENU_LAYERS);
     this.view.autoRotate = true;
     this.view.onTap = (part) => this.tap(part);
@@ -182,7 +183,7 @@ export class App implements BattleHost {
       if (!systemsFor(mode).includes(s.system)) s.system = systemsFor(mode)[0];
     };
     setMode(s.mode);
-    choice('modes', MODES, (m) => `${icon(m)}<span>${MODE_NAMES[m]}<small>${MODE_HINTS[m]}</small></span>`, () => s.mode, setMode);
+    choice('modes', MODES, (m) => `${icon(m)}<span>${MODE_NAMES[m]}</span>`, () => s.mode, setMode);
     choice<SystemId | 'all'>('systems', BOARD_SYSTEMS, (v) => icon(v) + systemName(v), () => s.system, (v) => (s.system = v), (v) => systemsFor(s.mode).includes(v));
     choice<Level>('levels', [1, 2, 3], (l) => LEVEL_NAMES[l], () => s.level, (l) => (s.level = l));
     // The length picked is kept when a system with fewer structures can't offer it, and comes back with one that can.
@@ -194,6 +195,11 @@ export class App implements BattleHost {
       if (this.playBattle && canBattle(s)) this.openOverlay(battleSetup(s, (settings, name) => this.battles.create(settings, name), () => this.showMenu()));
       else if (tutorialSeen()) this.play();
       else this.startTutorial('play');
+    };
+    $('options-toggle').onclick = () => {
+      const open = $('options-toggle').getAttribute('aria-expanded') !== 'true';
+      if (open) trackFeature('menu_options');
+      this.setOptionsOpen(open);
     };
     $('how-to').onclick = () => this.startTutorial('menu');
     $('again').onclick = () => {
@@ -221,13 +227,24 @@ export class App implements BattleHost {
 
   private menuChanged(): void {
     const s = this.settings;
+    $('mode-hint').textContent = MODE_HINTS[s.mode];
     $('level-block').hidden = s.mode === 'explore';
     $('length-block').hidden = s.mode === 'explore';
+    // On a phone, level, length and solo or battle are one line that opens them. Explore has none of them.
+    $('options-toggle').hidden = s.mode === 'explore';
+    $('options-summary').textContent = [LEVEL_NAMES[s.level], questionsName(s), ...(canBattle(s) ? [PLAY_NAMES[this.playBattle ? 'battle' : 'solo']] : [])].join(' · ');
     const best = s.mode === 'explore' ? 0 : bestScore(bestKey(s));
     $('best').textContent = best ? `Your best: ${best}` : '';
     // Solo or Battle is offered for rounds with a score, which Explore has none of.
     $('play-block').hidden = !canBattle(s);
     $('start').textContent = s.mode === 'explore' ? 'Explore' : this.playBattle ? 'Set up battle' : 'Start';
+  }
+
+  /** Phone only: opens or closes the round options under the summary line. A wider screen always shows them. */
+  private setOptionsOpen(open: boolean): void {
+    $('options-toggle').setAttribute('aria-expanded', String(open));
+    $('options-toggle').querySelector('b')!.textContent = open ? 'Done' : 'Change';
+    $('menu').classList.toggle('options-open', open);
   }
 
   showMenu(): void {
