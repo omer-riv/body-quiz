@@ -10,7 +10,7 @@ import worker, { withPreview, type Env } from '../worker/index';
 import { IMAGE_HEIGHT, IMAGE_WIDTH, challengeSvg } from '../worker/share';
 
 const parts = (JSON.parse(readFileSync('public/body/manifest.json', 'utf8')) as { parts: PartInfo[] }).parts;
-const base: Challenge = { mode: 'find', system: 'skeleton', level: 1, seed: 123456789, score: 1240, name: 'Omer' };
+const base: Challenge = { mode: 'find', system: 'skeleton', level: 1, length: 10, seed: 123456789, score: 1240, name: 'Omer' };
 const parse = (c: Challenge) => parseChallenge(new URLSearchParams(challengeQuery(c)));
 const query = (q: Record<string, string>) => parseChallenge(new URLSearchParams({ mode: 'find', system: 'skeleton', level: '1', seed: '7', score: '500', ...q }));
 
@@ -19,6 +19,20 @@ describe('challenge links', () => {
     expect(parse(base)).toEqual(base);
     const beat: Challenge = { ...base, mode: 'function', system: 'brain', level: 3, seed: 0xffffffff, name: '', beat: { name: 'Dana', score: 900 } };
     expect(parse(beat)).toEqual(beat);
+    const long: Challenge = { ...base, system: 'all', level: 2, length: 20, score: 3000 };
+    expect(challengeQuery(long)).toContain('length=20');
+    expect(parse(long)).toEqual(long);
+    expect(parse({ ...base, length: 'all' })).toEqual({ ...base, length: 'all' });
+  });
+
+  it('are rounds of 10 when they carry no length, as links did before there was a choice', () => {
+    expect(challengeQuery(base)).not.toContain('length');
+    expect(query({})?.length).toBe(10);
+    expect(query({ length: 'all' })?.length).toBe('all');
+    expect(query({ length: '15' })).toBeNull();
+    // A length that asks no more than a shorter one is that one's round.
+    expect(query({ length: '20' })?.length).toBe('all');
+    expect(query({ system: 'brain', length: 'all', score: '100' })?.length).toBe(10);
   });
 
   it('only describe ranked rounds the game can play', () => {
@@ -44,6 +58,8 @@ describe('challenge links', () => {
     expect(query({ score: String(maxScore(base)) })).not.toBeNull();
     // Brain at Easy is a short round, so it can score less.
     expect(query({ system: 'brain', score: String(maxScore(base)) })).toBeNull();
+    // A longer round can score more.
+    expect(query({ length: 'all', score: String(maxScore(base) + 1) })).not.toBeNull();
   });
 
   it('only say what they beat when it is a lower score with a name', () => {
@@ -60,9 +76,10 @@ describe('challenge links', () => {
   });
 
   it('count only the round played on their questions', () => {
-    expect(isChallengeRound(base, { mode: 'find', system: 'skeleton', level: 1, seed: base.seed })).toBe(true);
-    expect(isChallengeRound(base, { mode: 'find', system: 'skeleton', level: 1, seed: 1 })).toBe(false);
-    expect(isChallengeRound(base, { mode: 'name', system: 'skeleton', level: 1, seed: base.seed })).toBe(false);
+    expect(isChallengeRound(base, { mode: 'find', system: 'skeleton', level: 1, length: 10, seed: base.seed })).toBe(true);
+    expect(isChallengeRound(base, { mode: 'find', system: 'skeleton', level: 1, length: 10, seed: 1 })).toBe(false);
+    expect(isChallengeRound(base, { mode: 'name', system: 'skeleton', level: 1, length: 10, seed: base.seed })).toBe(false);
+    expect(isChallengeRound(base, { mode: 'find', system: 'skeleton', level: 1, length: 'all', seed: base.seed })).toBe(false);
   });
 
   it('come with a message saying what to beat', () => {

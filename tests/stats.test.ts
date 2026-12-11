@@ -96,9 +96,10 @@ describe('the report', () => {
       'IL',
       NOW,
     );
-    // A new player today who leaves a round, in Name It, as an installed app.
+    // A new player today who leaves a round of all the questions, in Name It, as an installed app.
+    // The first player's round, like those recorded before there was a choice of length, carries none.
     const other = { player: 'player0002', session: 'session002', device: 'desktop' as const, installed: true };
-    const named = { mode: 'name', system: 'all', level: 2, play: 'challenge' };
+    const named = { mode: 'name', system: 'all', level: 2, length: 'all', play: 'challenge' };
     await storeEvents(
       db,
       batch(
@@ -130,7 +131,11 @@ describe('the report', () => {
     expect(r.modes[0]).toMatchObject({ avgShare: 0.6, avgSeconds: 120 });
     expect(r.modes[1]).toMatchObject({ avgAskedAtQuit: 3 });
     expect(r.plays.map((p) => p.key).sort()).toEqual(['challenge', 'solo']);
-    expect(r.rounds.map((p) => p.key).sort()).toEqual(['find:skeleton:1', 'name:all:2']);
+    expect(r.rounds.map((p) => p.key).sort()).toEqual(['find:skeleton:1', 'name:all:2:all']);
+    expect(r.lengths.map((p) => [p.key, p.started])).toEqual([
+      ['10', 1],
+      ['all', 1],
+    ]);
     expect(r.features).toEqual([
       { key: 'peel', count: 2, players: 2 },
       { key: 'layer', count: 1, players: 1 },

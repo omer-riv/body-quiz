@@ -114,6 +114,9 @@ const questionSql = (order: 'ASC' | 'DESC') => `
   GROUP BY structure, mode HAVING asked >= ${MIN_ASKED}
   ORDER BY CAST(firstTry AS REAL) / asked ${order}, asked DESC, structure LIMIT 15`;
 
+// Rounds recorded before there was a choice of length carry none: they were rounds of 10.
+const LENGTH = `COALESCE(${p('length')}, '10')`;
+
 const FIRSTS = 'SELECT player, MIN(at) AS first FROM events GROUP BY player';
 
 /** Every statement of the report, in the order report() reads them. */
@@ -135,8 +138,14 @@ const QUERIES = {
   // Explore is only in modes: it has no end to finish, and no system to speak of, since anything can be tapped.
   systems: roundSql(p('system'), `${p('mode')} != 'explore'`),
   levels: roundSql(`CAST(${p('level')} AS TEXT)`, `${p('mode')} != 'explore'`),
+  lengths: roundSql(LENGTH, `${p('mode')} != 'explore'`),
   plays: roundSql(p('play'), `${p('mode')} != 'explore'`),
-  rounds: roundSql(`${p('mode')} || ':' || ${p('system')} || ':' || ${p('level')}`, `${p('mode')} != 'explore'`, 20),
+  // Spelled as the high-score categories are: no length for a round of 10.
+  rounds: roundSql(
+    `${p('mode')} || ':' || ${p('system')} || ':' || ${p('level')} || CASE ${LENGTH} WHEN '10' THEN '' ELSE ':' || ${LENGTH} END`,
+    `${p('mode')} != 'explore'`,
+    20,
+  ),
   features: countSql(p('feature'), "name = 'feature'"),
   layers: countSql(p('detail'), `name = 'feature' AND ${p('feature')} = 'layer'`),
   hardest: questionSql('ASC'),
@@ -243,6 +252,7 @@ export async function report(db: D1Database, days: Range, tz: number, now: numbe
     modes: rows.modes.map(round),
     systems: rows.systems.map(round),
     levels: rows.levels.map(round),
+    lengths: rows.lengths.map(round),
     plays: rows.plays.map(round),
     rounds: rows.rounds.map(round),
     features: rows.features.map(count),

@@ -50,49 +50,108 @@ export const systemsFor = (mode: ModeId): RoundSystem[] => (mode === 'function' 
 export const LEVELS: Level[] = [1, 2, 3];
 
 /**
- * The rounds with fewer than ROUND_LENGTH questions, because the system has
- * fewer structures at that level, by `system:level`. The Worker can't count
- * the model's structures itself, so they are written down here; a test checks
- * them against the model.
+ * How many questions a round asks: 10, 20, or every structure of its system
+ * at its level.
  */
-const SHORT_ROUNDS: Record<string, number> = { 'brain:1': 6 };
+export type RoundLength = 10 | 20 | 'all';
+export const LENGTHS: RoundLength[] = [10, 20, 'all'];
+export const LENGTH_NAMES: Record<`${RoundLength}`, string> = { 10: '10', 20: '20', all: 'All' };
 
-/** How many questions a round on a system at a level has. */
-export function roundLength(system: RoundSystem, level: Level): number {
-  return SHORT_ROUNDS[`${system}:${level}`] ?? ROUND_LENGTH;
+/**
+ * How many structures each system has at each level, by `system:level`: what
+ * a round of All asks. The Worker can't count the model's structures itself,
+ * so they are written down here; a test checks them against the model, and
+ * fails when a rule in RULES changes one.
+ */
+const STRUCTURE_COUNTS: Record<string, number> = {
+  'all:1': 53, 'skeleton:1': 17, 'muscles:1': 13, 'organs:1': 17, 'brain:1': 6,
+  'all:2': 111, 'skeleton:2': 34, 'muscles:2': 33, 'organs:2': 32, 'brain:2': 12,
+  'all:3': 361, 'skeleton:3': 59, 'muscles:3': 203, 'organs:3': 58, 'brain:3': 41,
+};
+
+export const structureCount = (system: RoundSystem, level: Level): number => STRUCTURE_COUNTS[`${system}:${level}`] ?? 0;
+
+/**
+ * The lengths that make different rounds on a system at a level. 20 is offered
+ * only when there are more than 20 structures, and All when there are more
+ * than 10, so no two lengths ask the same questions: Brain at Easy, with 6
+ * structures, is played at 10 alone, and Brain at Medium, with 12, at 10 or All.
+ */
+export function lengthsFor(system: RoundSystem, level: Level): RoundLength[] {
+  const n = structureCount(system, level);
+  return LENGTHS.filter((l) => l === 10 || (l === 20 ? n > 20 : n > ROUND_LENGTH));
+}
+
+/** The length a round is played at: the one picked, or the nearest offered one that asks as many questions. */
+export function fitLength(c: Pick<Category, 'system' | 'level' | 'length'>): RoundLength {
+  const offered = lengthsFor(c.system, c.level);
+  if (offered.includes(c.length)) return c.length;
+  // 20 on a system with 20 or fewer structures is All; All or 20 on one with 10 or fewer is 10.
+  return c.length === 20 && offered.includes('all') ? 'all' : 10;
+}
+
+/** How many questions a round asks. */
+export function roundLength(c: Pick<Category, 'system' | 'level' | 'length'>): number {
+  const n = structureCount(c.system, c.level);
+  const length = fitLength(c);
+  return length === 'all' ? n : Math.min(length, n);
 }
 
 export interface Category {
   mode: ModeId;
   system: RoundSystem;
   level: Level;
+  length: RoundLength;
 }
 
 export const systemName = (system: RoundSystem) => (system === 'all' ? 'Everything' : SYSTEM_NAMES[system]);
-/** A round kind, as the screens name it: "Find It · Skeleton · Easy". */
-export const roundName = (c: Category) => `${MODE_NAMES[c.mode]} · ${systemName(c.system)} · ${LEVEL_NAMES[c.level]}`;
+/** How many questions a round asks, in words: "10 questions", "all 59 questions". */
+export function questionsName(c: Pick<Category, 'system' | 'level' | 'length'>): string {
+  const n = roundLength(c);
+  return `${fitLength(c) === 'all' ? 'all ' : ''}${n} ${n === 1 ? 'question' : 'questions'}`;
+}
+/** A round kind, as the screens name it: "Find It · Skeleton · Easy · 10 questions". */
+export const roundName = (c: Category) => `${MODE_NAMES[c.mode]} · ${systemName(c.system)} · ${LEVEL_NAMES[c.level]} · ${questionsName(c)}`;
 
-export const categoryOf = (mode: ModeId, system: RoundSystem, level: Level) => `${mode}:${system}:${level}`;
+/**
+ * A round kind's id: "find:skeleton:1" for a round of 10, as before there was
+ * a choice, and "find:skeleton:1:20" or "find:skeleton:1:all" for the longer
+ * ones. The length is the one the round is played at (fitLength), so two
+ * lengths that ask the same questions share a table.
+ */
+export function categoryOf(c: Category): string {
+  const length = fitLength(c);
+  return `${c.mode}:${c.system}:${c.level}${length === 10 ? '' : `:${length}`}`;
+}
 
 /** The table a round's score goes on, or null when the mode isn't ranked. */
 export function categoryFor(s: Category): string | null {
-  return RANKED_MODES.includes(s.mode) && systemsFor(s.mode).includes(s.system) ? categoryOf(s.mode, s.system, s.level) : null;
+  return RANKED_MODES.includes(s.mode) && systemsFor(s.mode).includes(s.system) ? categoryOf(s) : null;
 }
 
 /** The table the high scores screen opens on: the round picked in the menu, or Find It when that is Explore. */
 export function scoresViewFor(s: Category): Category {
   const mode = RANKED_MODES.includes(s.mode) ? s.mode : 'find';
-  return { mode, system: systemsFor(mode).includes(s.system) ? s.system : systemsFor(mode)[0], level: s.level };
+  const system = systemsFor(mode).includes(s.system) ? s.system : systemsFor(mode)[0];
+  return { mode, system, level: s.level, length: fitLength({ system, level: s.level, length: s.length }) };
 }
 
-/** Checks a category from a request; null unless it is one the game can produce. */
+/** Reads a length as a link or a request gives it: "10", "20" or "all". */
+export function parseLength(raw: unknown): RoundLength | null {
+  return LENGTHS.find((l) => String(l) === String(raw)) ?? null;
+}
+
+/** Checks a category from a request; null unless it is one the game can produce, spelled as categoryOf spells it. */
 export function parseCategory(category: string): Category | null {
   const parts = category.split(':');
-  if (parts.length !== 3) return null;
-  const [mode, system, lvl] = parts as [ModeId, RoundSystem, string];
+  if (parts.length !== 3 && parts.length !== 4) return null;
+  const [mode, system, lvl, len] = parts as [ModeId, RoundSystem, string, string | undefined];
   const level = Number(lvl) as Level;
   if (!RANKED_MODES.includes(mode) || !systemsFor(mode).includes(system) || !/^\d$/.test(lvl) || !LEVELS.includes(level)) return null;
-  return { mode, system, level };
+  const length = len === undefined ? 10 : parseLength(len);
+  if (length === null || (len !== undefined && length === 10)) return null;
+  const c: Category = { mode, system, level, length };
+  return categoryOf(c) === category ? c : null;
 }
 
 /**
@@ -102,7 +161,7 @@ export function parseCategory(category: string): Category | null {
  * accounts, anyone can post any score a round could reach.
  */
 export function maxScore(c: Category): number {
-  return roundLength(c.system, c.level) * maxPoints(c.mode);
+  return roundLength(c) * maxPoints(c.mode);
 }
 
 /** Tidies a typed name: no control characters, single spaces, at most MAX_NAME_LENGTH characters. */

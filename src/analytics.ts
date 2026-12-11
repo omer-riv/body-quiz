@@ -8,7 +8,7 @@
  * - visit: the app was opened. `entry` says how (the menu, a battle link or a challenge link), `first` whether it is this browser's first time.
  * - load: the body finished loading (`ok`), after `ms`.
  * - round_start, round_end, round_quit: a round was started, finished, or left before its end (closing the app counts; a battle's end is recorded by src/battle-ui.ts).
- *   They carry the round's `mode`, `system`, `level` and `play`; an end has its `score` and `max` (and `place` in a battle),
+ *   They carry the round's `mode`, `system`, `level` and `play`, and all but Explore their `length` ("10", "20" or "all"); an end has its `score` and `max` (and `place` in a battle),
  *   a quit how many questions were `asked`, and both how long it took in `seconds`. Leaving Explore ends it.
  * - question: one question of a round, answered or not: the `structure`, its `outcome`, `points`, `misses` and `ms` to answer.
  * - feature: a button or tool was used (`feature`, one of FEATURES), with the `mode` on screen and sometimes a `detail`.
@@ -195,8 +195,10 @@ export interface Report {
   modes: RoundStats[];
   systems: RoundStats[];
   levels: RoundStats[];
+  /** How many questions rounds asked: "10", "20" or "all". */
+  lengths: RoundStats[];
   plays: RoundStats[];
-  /** Mode, system and level together, most played first: "find:skeleton:1". */
+  /** Mode, system, level and length together, most played first: "find:skeleton:1", "find:skeleton:1:20". */
   rounds: RoundStats[];
   features: Count[];
   /** The layers switched, by "layer:on" and "layer:off". */

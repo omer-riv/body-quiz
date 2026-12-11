@@ -9,7 +9,7 @@
 // alone, and sends them in. Everyone gets the same questions because they all
 // come from the battle's seed (battlePlan in src/game.ts).
 import { isTapped, maxPoints } from './game';
-import { RANKED_MODES, MAX_NAME_LENGTH, categoryOf, cleanName, nameKey, parseCategory, roundLength, roundName, type Category } from './leaderboard';
+import { RANKED_MODES, MAX_NAME_LENGTH, categoryOf, cleanName, nameKey, parseCategory, parseLength, roundLength, roundName, type Category } from './leaderboard';
 
 /** The page a battle link opens, next to the game's index.html: battle?b=CODE */
 export const BATTLE_PATH = 'battle';
@@ -56,14 +56,17 @@ export function timeoutOptions(mode: Category['mode']): number[] {
 export const defaultTimeout = (mode: Category['mode']) => (isTapped(mode) ? 30 : 20);
 
 /** Rounds a battle can be: the ones with a score, which are the ones on the high-score tables. Explore has none. */
-export const canBattle = (c: Category) => !!parseCategory(categoryOf(c.mode, c.system, c.level));
+export const canBattle = (c: Category) => !!parseCategory(categoryOf(c));
 
 /** Checks battle settings from a request; null unless they describe a round the game can play. */
 export function parseBattleSettings(raw: unknown): BattleSettings | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.mode !== 'string' || typeof r.system !== 'string' || typeof r.level !== 'number' || typeof r.timeout !== 'number') return null;
-  const category = parseCategory(`${r.mode}:${r.system}:${r.level}`);
+  // A game from before there was a choice of length sends none: its rounds are of 10.
+  const length = r.length === undefined ? 10 : parseLength(r.length);
+  if (length === null) return null;
+  const category = parseCategory(categoryOf({ mode: r.mode as Category['mode'], system: r.system as Category['system'], level: r.level as Category['level'], length }));
   if (!category || !timeoutOptions(category.mode).includes(r.timeout)) return null;
   return { ...category, timeout: r.timeout };
 }
@@ -74,7 +77,7 @@ export function parseBattleSettings(raw: unknown): BattleSettings | null {
 export const duration = (n: number) => (n < 60 ? `${n} sec` : n % 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')} min` : `${n / 60} min`);
 
 /** The round, as one line: "Find It · Skeleton · Easy · 10 questions · 30 sec each". */
-export const battleRound = (s: BattleSettings) => `${roundName(s)} · ${roundLength(s.system, s.level)} questions · ${duration(s.timeout)} each`;
+export const battleRound = (s: BattleSettings) => `${roundName(s)} · ${duration(s.timeout)} each`;
 
 export const inviteTitle = (host: string) => `${host} invites you to a battle`;
 export const inviteMessage = (s: BattleSettings) =>
@@ -139,7 +142,7 @@ export function createBattle(
   const s: BattleState = {
     code,
     settings,
-    total: roundLength(settings.system, settings.level),
+    total: roundLength(settings),
     seed: seed >>> 0,
     host: '',
     phase: 'lobby',

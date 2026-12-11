@@ -9,7 +9,7 @@ import { clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
 import { icon } from './icons';
-import { BOARD_SYSTEMS, LEVELS, RANKED_MODES, categoryFor, categoryOf, roundName, scoresViewFor, systemName, systemsFor, type Category } from './leaderboard';
+import { BOARD_SYSTEMS, LENGTHS, LENGTH_NAMES, LEVELS, RANKED_MODES, categoryFor, categoryOf, fitLength, lengthsFor, roundLength, roundName, scoresViewFor, systemName, systemsFor, type Category, type RoundLength } from './leaderboard';
 import { makeRng } from './rng';
 import { MAX_SPEED_BONUS } from './scoring';
 import { search, searchable } from './search';
@@ -140,7 +140,7 @@ export class App implements BattleHost {
       this.challenge = c;
       this.nextSeed = c.seed;
       // The menu stays on the challenge's round, so Play again is another round like it.
-      Object.assign(this.settings, { mode: c.mode, system: c.system, level: c.level });
+      Object.assign(this.settings, { mode: c.mode, system: c.system, level: c.level, length: c.length });
       saveSettings(this.settings);
       this.playBattle = false;
       this.closeOverlay();
@@ -185,6 +185,8 @@ export class App implements BattleHost {
     choice('modes', MODES, (m) => `${icon(m)}<span>${MODE_NAMES[m]}<small>${MODE_HINTS[m]}</small></span>`, () => s.mode, setMode);
     choice<SystemId | 'all'>('systems', BOARD_SYSTEMS, (v) => icon(v) + systemName(v), () => s.system, (v) => (s.system = v), (v) => systemsFor(s.mode).includes(v));
     choice<Level>('levels', [1, 2, 3], (l) => LEVEL_NAMES[l], () => s.level, (l) => (s.level = l));
+    // The length picked is kept when a system with fewer structures can't offer it, and comes back with one that can.
+    choice<RoundLength>('lengths', LENGTHS, (l) => LENGTH_NAMES[l], () => fitLength(s), (l) => (s.length = l), (l) => lengthsFor(s.system, s.level).includes(l));
     choice<'solo' | 'battle'>('plays', ['solo', 'battle'], (v) => icon(v) + PLAY_NAMES[v], () => (this.playBattle ? 'battle' : 'solo'), (v) => (this.playBattle = v === 'battle'));
     for (const draw of draws) draw();
     for (const [id, name] of [['open-scores', 'scores'], ['how-to', 'help'], ['install', 'install']] as const) $(id).insertAdjacentHTML('afterbegin', icon(name));
@@ -220,6 +222,7 @@ export class App implements BattleHost {
   private menuChanged(): void {
     const s = this.settings;
     $('level-block').hidden = s.mode === 'explore';
+    $('length-block').hidden = s.mode === 'explore';
     const best = s.mode === 'explore' ? 0 : bestScore(bestKey(s));
     $('best').textContent = best ? `Your best: ${best}` : '';
     // Solo or Battle is offered for rounds with a score, which Explore has none of.
@@ -285,14 +288,16 @@ export class App implements BattleHost {
     const view = this.scoresView;
     $('scores-all').setAttribute('aria-pressed', String(this.showingAll));
     $('scores-round').textContent = this.showingAll ? 'All rounds' : roundName(view);
-    $('scores-tables').replaceChildren(this.showingAll ? allScores() : scoreTables(categoryOf(view.mode, view.system, view.level)));
+    $('scores-tables').replaceChildren(this.showingAll ? allScores() : scoreTables(categoryOf(view)));
     const choice = <K extends keyof Category>(host: string, key: K, values: readonly Category[K][], label: (v: Category[K]) => string) =>
       $(host).replaceChildren(
         ...values.map((value) => {
           const button = document.createElement('button');
           button.textContent = label(value);
           button.setAttribute('aria-pressed', String(!this.showingAll && value === view[key]));
-          button.disabled = key === 'system' && !systemsFor(view.mode).includes(value as Category['system']);
+          button.disabled =
+            (key === 'system' && !systemsFor(view.mode).includes(value as Category['system'])) ||
+            (key === 'length' && !lengthsFor(view.system, view.level).includes(value as RoundLength));
           button.onclick = () => {
             trackFeature('scores_filter', null, key);
             this.scoresView = scoresViewFor({ ...view, [key]: value });
@@ -305,6 +310,7 @@ export class App implements BattleHost {
     choice('scores-modes', 'mode', RANKED_MODES, (m) => MODE_NAMES[m]);
     choice('scores-systems', 'system', BOARD_SYSTEMS, systemName);
     choice('scores-levels', 'level', LEVELS, (l) => LEVEL_NAMES[l]);
+    choice('scores-lengths', 'length', LENGTHS, (l) => LENGTH_NAMES[l]);
   }
 
   // ---- A round -------------------------------------------------------------
@@ -339,7 +345,9 @@ export class App implements BattleHost {
   /** What every event about the round on screen carries. */
   private roundProps(): Props {
     const { mode, system, level } = this.current;
-    return { mode: this.playing ?? mode, system, level, play: this.playKind };
+    const props: Props = { mode: this.playing ?? mode, system, level, play: this.playKind };
+    if (props.mode !== 'explore') props.length = String(fitLength(this.current));
+    return props;
   }
 
   private roundStarted(play: PlayKind): void {
@@ -404,11 +412,11 @@ export class App implements BattleHost {
     this.useLevel(level);
     // A challenge's questions, unless the menu has since moved to another kind of round.
     const c = this.challenge;
-    const challenged = this.nextSeed !== null && c && c.mode === mode && c.system === system && c.level === level;
+    const challenged = this.nextSeed !== null && c && categoryOf(c) === categoryOf(this.settings);
     this.seed = challenged ? this.nextSeed! : randomSeed();
     this.nextSeed = null;
     this.roundStarted(challenged ? 'challenge' : 'solo');
-    this.round = new Round(mode, pickQuestions(this.poolFor(this.settings), makeRng(this.seed)));
+    this.round = new Round(mode, pickQuestions(this.poolFor(this.settings), makeRng(this.seed), roundLength(this.settings)));
     this.frameSystem();
     this.ask();
   }

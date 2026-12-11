@@ -7,7 +7,7 @@ import {
   type BattleSettings, type BattleState, type ClientMessage, type ServerMessage,
 } from '../src/battle';
 import { OPTIONS, Round, battlePlan, maxPoints } from '../src/game';
-import { BOARD_SYSTEMS, LEVELS, RANKED_MODES, roundLength, systemsFor } from '../src/leaderboard';
+import { BOARD_SYSTEMS, LENGTHS, LEVELS, RANKED_MODES, lengthsFor, roundLength, systemsFor } from '../src/leaderboard';
 import { makeRng } from '../src/rng';
 import { entries, type PartInfo } from '../src/structures';
 import { BattleRoom, parseCreate, type DurableObjectState } from '../worker/battle';
@@ -17,9 +17,9 @@ const parts = (JSON.parse(readFileSync('public/body/manifest.json', 'utf8')) as 
 
 const SECRETS = ['aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb', 'cccccccccccccccc', 'dddddddddddddddd', 'eeeeeeeeeeeeeeee', 'ffffffffffffffff', 'gggggggggggggggg'];
 const [A, B, C] = SECRETS;
-const base: BattleSettings = { mode: 'find', system: 'skeleton', level: 1, timeout: 20 };
+const base: BattleSettings = { mode: 'find', system: 'skeleton', level: 1, length: 10, timeout: 20 };
 /** Brain at Easy is the short round: 6 questions. */
-const short: BattleSettings = { mode: 'name', system: 'brain', level: 1, timeout: 20 };
+const short: BattleSettings = { mode: 'name', system: 'brain', level: 1, length: 10, timeout: 20 };
 
 /** A battle with players A, B (and C) in the lobby, A hosting, at time 0. */
 function lobby(settings: BattleSettings = base, players = 2): BattleState {
@@ -65,12 +65,15 @@ describe('battle questions', () => {
   it('are as many as the server counts, with tiebreak questions to spare, for every round that can be a battle', () => {
     for (const level of LEVELS) {
       for (const system of BOARD_SYSTEMS) {
-        const plan = battlePlan(poolFor({ system, level }), makeRng(1), MAX_TIEBREAKS);
-        expect(plan.main.length, `${system} at ${level}`).toBe(roundLength(system, level));
-        expect(plan.tiebreak.length).toBe(MAX_TIEBREAKS);
-        for (const q of [...plan.main, ...plan.tiebreak]) {
-          expect(q.options).toContain(q.target);
-          expect(q.options.length).toBe(OPTIONS);
+        for (const length of LENGTHS) {
+          const c = { system, level, length };
+          const plan = battlePlan(poolFor(c), makeRng(1), MAX_TIEBREAKS, roundLength(c));
+          expect(plan.main.length, `${system} at ${level}, ${length}`).toBe(createBattle('ABCDEF', { ...base, ...c }, 1, { secret: A, name: 'Dana' }, 0).total);
+          expect(plan.tiebreak.length).toBe(MAX_TIEBREAKS);
+          for (const q of [...plan.main, ...plan.tiebreak]) {
+            expect(q.options).toContain(q.target);
+            expect(q.options.length).toBe(OPTIONS);
+          }
         }
       }
     }
@@ -100,29 +103,45 @@ describe('battle settings', () => {
     for (const mode of RANKED_MODES) {
       for (const system of systemsFor(mode)) {
         for (const level of LEVELS) {
-          const s = { mode, system, level, timeout: defaultTimeout(mode) };
-          expect(canBattle(s)).toBe(true);
-          expect(parseBattleSettings({ ...s, extra: 1 })).toEqual(s);
-          expect(timeoutOptions(mode)).toContain(s.timeout);
+          for (const length of lengthsFor(system, level)) {
+            const s = { mode, system, level, length, timeout: defaultTimeout(mode) };
+            expect(canBattle(s)).toBe(true);
+            expect(parseBattleSettings({ ...s, extra: 1 })).toEqual(s);
+            expect(timeoutOptions(mode)).toContain(s.timeout);
+          }
         }
       }
     }
   });
 
   it('turn away Explore, rounds the game doesn’t have, and other timeouts', () => {
-    expect(canBattle({ mode: 'explore', system: 'all', level: 1 })).toBe(false);
+    expect(canBattle({ mode: 'explore', system: 'all', level: 1, length: 10 })).toBe(false);
     expect(parseBattleSettings({ ...base, mode: 'explore' })).toBeNull();
     expect(parseBattleSettings({ ...base, system: 'nerves' })).toBeNull();
     expect(parseBattleSettings({ ...base, level: 4 })).toBeNull();
     expect(parseBattleSettings({ ...base, level: '1' })).toBeNull();
     expect(parseBattleSettings({ ...base, timeout: 7 })).toBeNull();
+    expect(parseBattleSettings({ ...base, length: 15 })).toBeNull();
+    expect(parseBattleSettings({ ...base, length: 'All' })).toBeNull();
     expect(parseBattleSettings(null)).toBeNull();
+  });
+
+  it('are of 10 questions from a game that sends no length, and of as many as the system has where a length is more', () => {
+    const { length: _, ...old } = base;
+    expect(parseBattleSettings(old)).toEqual(base);
+    expect(parseBattleSettings({ ...short, length: 'all' })).toEqual(short);
+    expect(parseBattleSettings({ ...base, system: 'brain', level: 2, length: 20 })).toEqual({ ...base, system: 'brain', level: 2, length: 'all' });
+    expect(lobby({ ...base, length: 'all' }).total).toBe(17);
+    expect(lobby({ ...base, length: 20 }).total).toBe(17);
+    expect(lobby({ ...base, system: 'all', length: 20 }).total).toBe(20);
   });
 
   it('are named in one line', () => {
     expect(battleRound(base)).toBe('Find It · Skeleton · Easy · 10 questions · 20 sec each');
     expect(battleRound({ ...short, timeout: 45 })).toBe('Name It · Brain · Easy · 6 questions · 45 sec each');
     expect(battleRound({ ...base, system: 'all', timeout: 60 })).toBe('Find It · Everything · Easy · 10 questions · 1 min each');
+    expect(battleRound({ ...base, system: 'all', length: 20 })).toBe('Find It · Everything · Easy · 20 questions · 20 sec each');
+    expect(battleRound({ ...base, length: 'all' })).toBe('Find It · Skeleton · Easy · all 17 questions · 20 sec each');
   });
 });
 
