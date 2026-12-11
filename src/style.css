@@ -25,10 +25,14 @@ button:active { transform: scale(0.97); }
 button.primary { background: var(--accent); border-color: transparent; color: #03121c; font-weight: 700; padding: 14px; width: 100%; font-size: 1.05rem; }
 button.ghost { background: transparent; width: 100%; }
 button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color: var(--accent); color: #fff; }
-/* A button's keyboard shortcut, on a computer with a mouse, where a keyboard is likely. */
+/* The main button's keyboard shortcut, on a computer with a mouse, where a keyboard is likely. The others' come on hover (#tip). */
 @media (hover: hover) and (pointer: fine) {
-  button[data-key]::after { content: attr(data-key); margin-left: 7px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.7em; font-weight: 600; opacity: 0.6; vertical-align: 1px; }
+  button[data-key]::after { content: attr(data-key); margin-left: 8px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.68em; font-weight: 500; opacity: 0.4; vertical-align: 1px; }
 }
+#tip { position: fixed; z-index: 10; display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: rgba(13, 19, 30, 0.94); border: 1px solid var(--line); border-radius: 8px; font-size: 0.78rem; white-space: nowrap; pointer-events: none; animation: tip 0.12s ease-out; }
+@keyframes tip { from { opacity: 0; transform: translateY(3px); } }
+#tip[hidden] { display: none; }
+#tip kbd { font: inherit; font-size: 0.85em; font-weight: 600; padding: 0 5px; border: 1px solid var(--dim); border-radius: 4px; color: var(--dim); }
 
 .panel { position: fixed; z-index: 5; background: var(--panel); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--line); padding: 20px; overflow-y: auto; }
 #menu, #summary, #scores, #battle { left: 0; right: 0; bottom: 0; max-height: 78vh; border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: calc(18px + var(--bottom)); }

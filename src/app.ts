@@ -4,6 +4,7 @@ import { BATTLE_PATH, canBattle, isBattleCode, type BattleSettings } from './bat
 import { randomSeed } from './battle-client';
 import { Battle, PLAY_NAMES, battleSetup, type BattleAsk, type BattleHost } from './battle-ui';
 import { Body, type Part } from './body';
+import { showShortcutTips } from './dom';
 import { clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
@@ -944,6 +945,7 @@ export class App implements BattleHost {
     $('coach-skip').onclick = () => this.endTutorial();
     $('coach-go').onclick = () => this.endTutorial();
     document.addEventListener('keydown', (event) => this.shortcut(event));
+    showShortcutTips();
     this.watchCamera();
   }
 
