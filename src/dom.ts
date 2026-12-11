@@ -27,12 +27,15 @@ export function showShortcutTips(): void {
   document.addEventListener('pointerover', (event) => {
     const button = (event.target as Element).closest<HTMLElement>('[data-tip][aria-keyshortcuts]');
     if (!button || event.pointerType !== 'mouse') return hide();
-    tip.replaceChildren(button.dataset.tip!, h('kbd', null, button.getAttribute('aria-keyshortcuts')!));
+    const key = button.getAttribute('aria-keyshortcuts')!;
+    tip.replaceChildren(button.dataset.tip!, h('kbd', null, key === 'Escape' ? 'Esc' : key));
     tip.hidden = false;
     const box = button.getBoundingClientRect();
     const left = Math.min(Math.max(8, box.left + box.width / 2 - tip.offsetWidth / 2), innerWidth - tip.offsetWidth - 8);
     tip.style.left = `${left}px`;
-    tip.style.top = `${box.top - tip.offsetHeight - 8}px`;
+    // Above the button, or below it where there is no room, as at the top of the screen.
+    const above = box.top - tip.offsetHeight - 8;
+    tip.style.top = `${above >= 8 ? above : box.bottom + 8}px`;
   });
   document.addEventListener('pointerdown', hide);
   document.addEventListener('keydown', hide);
