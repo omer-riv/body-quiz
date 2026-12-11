@@ -7,6 +7,10 @@ import type { Body, Part } from './body';
 
 const TAP_DISTANCE = 8; // px a finger may wander and still be a tap
 const TAP_TIME = 450; // ms
+// Turning: a drag turns by a fixed angle, so close up it would swing a small part
+// out of sight. Under this distance from the pivot (m) it turns slower, in step.
+const TURN_DISTANCE = 1.2;
+const MIN_TURN_SPEED = 0.2;
 
 export class View {
   readonly scene = new THREE.Scene();
@@ -93,6 +97,8 @@ export class View {
     }
     this.controls.autoRotate = this.autoRotate && !this.flight;
     this.controls.autoRotateSpeed = 0.9;
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    this.controls.rotateSpeed = THREE.MathUtils.clamp(distance / TURN_DISTANCE, MIN_TURN_SPEED, 1);
     this.controls.update();
     if (this.hoverAt) {
       const { x, y } = this.hoverAt;
