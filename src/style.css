@@ -43,7 +43,8 @@ button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color:
 }
 .tagline { margin: 2px 0 4px; color: var(--dim); }
 /* On a phone the menu is a sheet under the body: tight enough to fit without
-   scrolling and leave the body room above it. The mode hints are left out. */
+   scrolling and leave the body room above it. Level, questions and solo or
+   battle fold into one line, which opens them. */
 @media (max-width: 759px) {
   #menu { max-height: 82dvh; padding: 14px 16px calc(10px + var(--bottom)); }
   #menu h1 { font-size: 1.4rem; display: inline; margin-right: 8px; }
@@ -51,7 +52,10 @@ button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color:
   #menu h2 { margin: 10px 0 5px; font-size: 0.64rem; }
   #menu .choices { gap: 6px; }
   #menu .choices button { padding: 7px 6px; font-size: 0.86rem; line-height: 1.2; white-space: nowrap; }
-  #menu #modes small { display: none; }
+  #menu .mode-hint { margin-top: 5px; font-size: 0.78rem; }
+  #menu #options-toggle { display: flex; }
+  #menu #options-toggle[hidden] { display: none; }
+  #menu:not(.options-open) #round-options { display: none; }
   .menu-pair { display: flex; flex-wrap: wrap; column-gap: 14px; }
   .menu-pair > div { flex: 1 1 auto; }
   #play-block { flex-grow: 0.6; }
@@ -85,7 +89,14 @@ button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color:
 .choices button[aria-pressed='true'] .glyph { opacity: 1; color: var(--accent); }
 #modes button { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
 #modes .glyph { width: 20px; height: 20px; }
-#modes small { display: block; color: var(--dim); font-size: 0.74rem; line-height: 1.25; margin-top: 2px; }
+/* The picked mode's hint, under the modes. */
+.mode-hint { margin: 6px 0 0; color: var(--dim); font-size: 0.85rem; }
+/* The phone's summary of level, questions and solo or battle; a wider screen shows them all and has no need of it. */
+#options-toggle { display: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 12px; padding: 9px 12px; text-align: left; font-weight: 600; font-size: 0.88rem; }
+#options-toggle span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#options-toggle b { color: var(--accent); font-size: 0.82rem; font-weight: 600; flex: none; }
+#options-toggle b::after { content: ' ▾'; }
+#options-toggle[aria-expanded='true'] b::after { content: ' ▴'; }
 #start { margin-top: 18px; }
 #plays button { flex: 1 1 0; }
 .best { margin: 10px 0 0; color: var(--dim); font-size: 0.9rem; min-height: 1.3em; text-align: center; }
