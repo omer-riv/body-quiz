@@ -15,7 +15,7 @@ Once a question is answered, the game says what the structure does and one fun f
 
 A round is 10 questions from one **system** (Skeleton, Muscles, Organs, Brain, or Everything) at one **level**. Easy asks for what most people have heard of (the skull, the biceps, the liver), Medium for more (the frontal bone, the rotator cuff, the spleen), Hard for everything the model has, about 360 structures. A system with fewer than 10 structures at a level has a shorter round: Brain at Easy has 6. Your best score for each combination is kept in the browser.
 
-Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the right mouse button) to move. On a keyboard, P switches Peel on and off and Enter goes on to the next question.
+Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the right mouse button) to move. On a keyboard, Enter goes on to the next question, 1 to 4 pick Name It's answers, P switches Peel on and off, U undoes a peel, R puts every part back, H shows the whole body, and Esc closes the search or a part's card, or else leaves the round. Hover over a button to see its key.
 
 **How to play** walks through all of this on the real body, one thing at a time: turning, zooming and moving it, **Whole body**, the layers, tapping a part, **Isolate**, **Peel**, **Undo** and **Put back**. Each step waits until you have done what it asks, and **Skip** leaves at any time. It starts by itself before your first round (remembered in the browser), and the menu's **How to play** opens it again.
 

@@ -54,7 +54,7 @@
 
     <div id="hud" hidden>
       <header id="top">
-        <button id="quit" class="icon" aria-label="Back to the menu">✕</button>
+        <button id="quit" class="icon" aria-label="Back to the menu" data-tip="Leave" aria-keyshortcuts="Escape">✕</button>
         <div id="prompt"><small id="prompt-kind"></small><strong id="prompt-text"></strong></div>
         <form id="search" role="search" hidden>
           <input id="search-input" type="search" placeholder="Find a part: femur, liver…" autocomplete="off" spellcheck="false" aria-label="Find a part by name" aria-controls="search-results" />
@@ -91,10 +91,10 @@
         </div>
         <button id="next" class="primary" aria-keyshortcuts="Enter" data-key="Enter" hidden>Next</button>
         <div id="tools">
-          <button id="home" title="See the whole body">Whole body</button>
+          <button id="home" data-tip="See the whole body" aria-keyshortcuts="H">Whole body</button>
           <button id="peel" data-tip="Take parts away" aria-keyshortcuts="P" aria-pressed="false">Peel</button>
-          <button id="undo" title="Bring back the last part you took away" hidden>Undo</button>
-          <button id="restore" title="Bring back every part you took away" hidden>Put back</button>
+          <button id="undo" data-tip="Bring back the last part you took away" aria-keyshortcuts="U" hidden>Undo</button>
+          <button id="restore" data-tip="Bring back every part you took away" aria-keyshortcuts="R" hidden>Put back</button>
           <button id="skip" hidden>Show me</button>
         </div>
         <nav id="layers" aria-label="Layers"></nav>

@@ -27,6 +27,8 @@ button.ghost { background: transparent; width: 100%; }
 button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color: var(--accent); color: #fff; }
 /* The main button's keyboard shortcut, on a computer with a mouse, where a keyboard is likely. The others' come on hover (#tip). */
 @media (hover: hover) and (pointer: fine) {
+  #options button[data-key]::before { content: attr(data-key); margin-right: 8px; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.75em; font-weight: 500; opacity: 0.45; vertical-align: 1px; }
+  #options button[data-key]::after { content: none; }
   button[data-key]::after { content: attr(data-key); margin-left: 8px; padding: 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.68em; font-weight: 500; opacity: 0.4; vertical-align: 1px; }
 }
 #tip { position: fixed; z-index: 10; display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: rgba(13, 19, 30, 0.94); border: 1px solid var(--line); border-radius: 8px; font-size: 0.78rem; white-space: nowrap; pointer-events: none; animation: tip 0.12s ease-out; }

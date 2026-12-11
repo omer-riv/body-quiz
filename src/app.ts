@@ -34,6 +34,9 @@ const MODE_HINTS: Record<ModeId, string> = {
 };
 const MODES: ModeId[] = ['find', 'name', 'function', 'explore'];
 const LAYER_DOTS: Record<Layer, string> = { skin: '#c79676', muscle: '#c0443e', bone: '#e2d6b5', organ: '#d98a94', vessel: '#5a7be0', brain: '#e0b0c0' };
+// The keys that press a round's buttons, by the button's id (`App.shortcut`).
+const SHORTCUTS = new Map(Object.entries({ enter: 'next', p: 'peel', u: 'undo', r: 'restore', h: 'home' }));
+
 // What a round starts with on screen. The player can change it from there.
 const START_LAYERS: Record<SystemId | 'all', Layer[]> = {
   all: ['muscle', 'bone', 'organ', 'vessel', 'brain'],
@@ -473,6 +476,9 @@ export class App implements BattleHost {
         ...question.options.map((option) => {
           const button = document.createElement('button');
           button.textContent = option.name;
+          // Its key, 1 to 4, is drawn by the stylesheet, so the text stays the name.
+          button.dataset.key = String(question.options.indexOf(option) + 1);
+          button.setAttribute('aria-keyshortcuts', button.dataset.key);
           button.onclick = () => this.choose(option.name, button);
           return button;
         }),
@@ -949,13 +955,26 @@ export class App implements BattleHost {
     this.watchCamera();
   }
 
-  /** On a keyboard, P switches Peel and Enter goes on to the next question, as their buttons do. */
+  /**
+   * On a keyboard, a round's buttons have keys: Enter for Next, 1 to 4 for Name It's
+   * answers, P for Peel, U for Undo, R for Put back, H for Whole body, and Esc to close
+   * the search or a part's card, or else to press ✕. Each does what its button does.
+   */
   private shortcut(event: KeyboardEvent): void {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, select, [contenteditable]')) return;
     if ($('hud').hidden || !$('battle').hidden) return;
-    const button = event.key === 'Enter' ? $('next') : event.key.toLowerCase() === 'p' ? $('peel') : null;
+    const key = event.key.toLowerCase();
+    if (key === 'escape') {
+      if (!$('search').hidden) this.closeSearch();
+      else if (!$('card').hidden) this.select(null);
+      else $('quit').click();
+      return;
+    }
+    const answers = $('options').hidden ? [] : [...$('options').querySelectorAll('button')];
+    const id = SHORTCUTS.get(key);
+    const button = /^[1-9]$/.test(key) ? answers[Number(key) - 1] : id && $(id);
     if (!button || button.hidden) return;
     // Enter would also press whichever button has focus.
     event.preventDefault();
