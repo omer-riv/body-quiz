@@ -943,7 +943,21 @@ export class App implements BattleHost {
     };
     $('coach-skip').onclick = () => this.endTutorial();
     $('coach-go').onclick = () => this.endTutorial();
+    document.addEventListener('keydown', (event) => this.shortcut(event));
     this.watchCamera();
+  }
+
+  /** On a keyboard, P switches Peel and Enter goes on to the next question, as their buttons do. */
+  private shortcut(event: KeyboardEvent): void {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('input, textarea, select, [contenteditable]')) return;
+    if ($('hud').hidden || !$('battle').hidden) return;
+    const button = event.key === 'Enter' ? $('next') : event.key.toLowerCase() === 'p' ? $('peel') : null;
+    if (!button || button.hidden) return;
+    // Enter would also press whichever button has focus.
+    event.preventDefault();
+    button.click();
   }
 
   /** Shows Undo and Put back while anything is peeled. */
