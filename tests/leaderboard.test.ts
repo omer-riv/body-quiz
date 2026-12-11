@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { MODE_NAMES, Round, pickQuestions, type ModeId } from '../src/game';
 import {
-  BOARD_SIZE, BOARD_SYSTEMS, LEVELS, RANKED_MODES,
-  categoryFor, cleanName, maxScore, nameKey, parseCategory, periodStart, roundLength, scoresViewFor, systemsFor, wouldPlace,
+  BOARD_SIZE, BOARD_SYSTEMS, LENGTHS, LEVELS, RANKED_MODES,
+  categoryFor, cleanName, fitLength, lengthsFor, maxScore, nameKey, parseCategory, periodStart, roundLength, roundName, scoresViewFor, structureCount, systemsFor, wouldPlace,
   type Boards, type Entry, type Placement,
 } from '../src/leaderboard';
 import { makeRng } from '../src/rng';
@@ -16,19 +16,28 @@ const parts: PartInfo[] = JSON.parse(readFileSync('public/body/manifest.json', '
 
 describe('categoryFor and parseCategory', () => {
   it('accepts every ranked round the menu can start, and nothing else', () => {
-    // The menu offers every mode with every level, on the systems the mode is played on.
+    // The menu offers every mode with every level and length, on the systems the mode is played on.
     expect(BOARD_SYSTEMS).toEqual(['all', ...SYSTEMS]);
     for (const mode of Object.keys(MODE_NAMES) as ModeId[]) {
       for (const system of BOARD_SYSTEMS) {
         for (const level of LEVELS) {
-          const category = categoryFor({ mode, system, level });
-          if (mode === 'explore' || !systemsFor(mode).includes(system)) {
-            expect(category).toBeNull();
-            expect(parseCategory(`${mode}:${system}:${level}`)).toBeNull();
-          } else {
-            expect(parseCategory(category!), category!).toEqual({ mode, system, level });
-            // The personal best in the browser is kept under the same name.
-            expect(category).toBe(bestKey({ mode, system, level }));
+          for (const length of LENGTHS) {
+            const c = { mode, system, level, length };
+            const category = categoryFor(c);
+            const spelled = `${mode}:${system}:${level}${length === 10 ? '' : `:${length}`}`;
+            if (mode === 'explore' || !systemsFor(mode).includes(system)) {
+              expect(category).toBeNull();
+              expect(parseCategory(spelled)).toBeNull();
+            } else if (lengthsFor(system, level).includes(length)) {
+              expect(category).toBe(spelled);
+              expect(parseCategory(category!), category!).toEqual(c);
+              // The personal best in the browser is kept under the same name.
+              expect(category).toBe(bestKey(c));
+            } else {
+              // A length that asks no more than a shorter one is that one's round, on that one's table.
+              expect(parseCategory(spelled), spelled).toBeNull();
+              expect(category).toBe(categoryFor({ ...c, length: fitLength(c) }));
+            }
           }
         }
       }
@@ -36,24 +45,65 @@ describe('categoryFor and parseCategory', () => {
     expect(RANKED_MODES).toEqual(['find', 'name', 'function']);
   });
 
+  it('keeps the categories of rounds of 10 as they were before there was a choice of length', () => {
+    expect(categoryFor({ mode: 'find', system: 'skeleton', level: 1, length: 10 })).toBe('find:skeleton:1');
+    expect(categoryFor({ mode: 'find', system: 'skeleton', level: 1, length: 20 })).toBe('find:skeleton:1:all');
+    expect(categoryFor({ mode: 'find', system: 'skeleton', level: 2, length: 20 })).toBe('find:skeleton:2:20');
+    expect(categoryFor({ mode: 'name', system: 'all', level: 3, length: 'all' })).toBe('name:all:3:all');
+    expect(categoryFor({ mode: 'function', system: 'brain', level: 1, length: 'all' })).toBe('function:brain:1');
+  });
+
   it('plays Find by Function on the brain alone, where every structure has a clue', () => {
     expect(systemsFor('function')).toEqual(['brain']);
     expect(systemsFor('find')).toEqual(BOARD_SYSTEMS);
-    expect(parseCategory('function:brain:3')).toEqual({ mode: 'function', system: 'brain', level: 3 });
+    expect(parseCategory('function:brain:3')).toEqual({ mode: 'function', system: 'brain', level: 3, length: 10 });
+    expect(parseCategory('function:brain:3:20')).toEqual({ mode: 'function', system: 'brain', level: 3, length: 20 });
     expect(parseCategory('function:all:3')).toBeNull();
     // The high scores screen opens on a table the mode has.
-    expect(scoresViewFor({ mode: 'function', system: 'organs', level: 2 })).toEqual({ mode: 'function', system: 'brain', level: 2 });
+    expect(scoresViewFor({ mode: 'function', system: 'organs', level: 2, length: 20 })).toEqual({ mode: 'function', system: 'brain', level: 2, length: 'all' });
   });
 
   it('rejects made-up categories', () => {
-    for (const bad of ['', 'find', 'find:all', 'explore:all:1', 'find:nerves:1', 'find:all:0', 'find:all:4', 'find:all:1.0', 'find:all:01', 'find:all:', 'constructor:all:1', 'find:all:1:x']) {
+    for (const bad of [
+      '', 'find', 'find:all', 'explore:all:1', 'find:nerves:1', 'find:all:0', 'find:all:4', 'find:all:1.0', 'find:all:01', 'find:all:', 'constructor:all:1',
+      'find:all:1:x', 'find:all:1:10', 'find:all:1:All', 'find:all:1:15', 'find:all:1:20:all', 'find:brain:1:all', 'find:brain:2:20',
+    ]) {
       expect(parseCategory(bad), bad).toBeNull();
     }
   });
 
   it('opens the high scores screen on the round picked, or on Find It from Explore', () => {
-    expect(scoresViewFor({ mode: 'name', system: 'brain', level: 2 })).toEqual({ mode: 'name', system: 'brain', level: 2 });
-    expect(scoresViewFor({ mode: 'explore', system: 'organs', level: 3 })).toEqual({ mode: 'find', system: 'organs', level: 3 });
+    expect(scoresViewFor({ mode: 'name', system: 'brain', level: 2, length: 10 })).toEqual({ mode: 'name', system: 'brain', level: 2, length: 10 });
+    expect(scoresViewFor({ mode: 'explore', system: 'organs', level: 3, length: 'all' })).toEqual({ mode: 'find', system: 'organs', level: 3, length: 'all' });
+  });
+});
+
+describe('lengths', () => {
+  it('count the structures as the model has them', () => {
+    for (const level of LEVELS) {
+      const all = entries(parts, level);
+      for (const system of BOARD_SYSTEMS) {
+        const n = (system === 'all' ? all : all.filter((e) => e.system === system)).length;
+        expect(structureCount(system, level), `${system} at ${level}: update STRUCTURE_COUNTS in src/leaderboard.ts`).toBe(n);
+      }
+    }
+  });
+
+  it('are offered when they ask more than a shorter one', () => {
+    expect(lengthsFor('brain', 1)).toEqual([10]);
+    expect(lengthsFor('brain', 2)).toEqual([10, 'all']);
+    expect(lengthsFor('skeleton', 1)).toEqual([10, 'all']);
+    expect(lengthsFor('skeleton', 2)).toEqual([10, 20, 'all']);
+    expect(roundLength({ system: 'brain', level: 1, length: 'all' })).toBe(6);
+    expect(roundLength({ system: 'skeleton', level: 2, length: 20 })).toBe(20);
+    expect(roundLength({ system: 'all', level: 3, length: 'all' })).toBe(361);
+  });
+
+  it('are named with the questions they ask', () => {
+    expect(roundName({ mode: 'find', system: 'skeleton', level: 2, length: 10 })).toBe('Find It · Skeleton · Medium · 10 questions');
+    expect(roundName({ mode: 'find', system: 'skeleton', level: 2, length: 20 })).toBe('Find It · Skeleton · Medium · 20 questions');
+    expect(roundName({ mode: 'find', system: 'skeleton', level: 2, length: 'all' })).toBe('Find It · Skeleton · Medium · all 34 questions');
+    expect(roundName({ mode: 'name', system: 'brain', level: 1, length: 'all' })).toBe('Name It · Brain · Easy · 6 questions');
   });
 });
 
@@ -63,20 +113,23 @@ describe('maxScore', () => {
       const all = entries(parts, level);
       for (const system of BOARD_SYSTEMS) {
         const pool = system === 'all' ? all : all.filter((e) => e.system === system);
-        const questions = pickQuestions(pool, makeRng(1));
-        expect(roundLength(system, level), `${system} at ${level}`).toBe(questions.length);
-        for (const mode of RANKED_MODES) {
-          if (!systemsFor(mode).includes(system)) continue;
-          expect(maxScore({ mode, system, level })).toBe(new Round(mode, questions).maxScore);
+        for (const length of LENGTHS) {
+          const questions = pickQuestions(pool, makeRng(1), roundLength({ system, level, length }));
+          expect(questions.length, `${system} at ${level}, ${length}`).toBe(length === 'all' ? pool.length : Math.min(length, pool.length));
+          for (const mode of RANKED_MODES) {
+            if (!systemsFor(mode).includes(system)) continue;
+            expect(maxScore({ mode, system, level, length })).toBe(new Round(mode, questions).maxScore);
+          }
         }
       }
     }
   });
 
   it('is lower for a round shorter than 10: Brain at Easy has 6 questions', () => {
-    expect(maxScore({ mode: 'find', system: 'brain', level: 1 })).toBe(900);
-    expect(maxScore({ mode: 'function', system: 'brain', level: 1 })).toBe(900);
-    expect(maxScore({ mode: 'name', system: 'all', level: 1 })).toBe(1500);
+    expect(maxScore({ mode: 'find', system: 'brain', level: 1, length: 10 })).toBe(900);
+    expect(maxScore({ mode: 'function', system: 'brain', level: 1, length: 10 })).toBe(900);
+    expect(maxScore({ mode: 'name', system: 'all', level: 1, length: 10 })).toBe(1500);
+    expect(maxScore({ mode: 'name', system: 'all', level: 1, length: 20 })).toBe(3000);
   });
 });
 

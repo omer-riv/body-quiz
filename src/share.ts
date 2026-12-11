@@ -1,7 +1,7 @@
 // Challenge links: a finished round's score, shared so a friend can play the
 // very same questions and try to beat it. Used by the game and by the Worker,
 // which gives the links their preview (worker/share.ts), so it has no DOM code.
-import { categoryFor, cleanName, maxScore, parseCategory, roundLength, roundName, type Category } from './leaderboard';
+import { categoryFor, categoryOf, cleanName, fitLength, maxScore, parseCategory, parseLength, roundName, type Category } from './leaderboard';
 
 /** The page a challenge link opens, next to the game's index.html. */
 export const CHALLENGE_PATH = 'challenge';
@@ -18,6 +18,9 @@ export interface Challenge extends Category {
 
 export function challengeQuery(c: Challenge): string {
   const q = new URLSearchParams({ mode: c.mode, system: c.system, level: String(c.level), seed: String(c.seed), score: String(c.score) });
+  // Left out for a round of 10, as links made before there was a choice of length have it.
+  const length = fitLength(c);
+  if (length !== 10) q.set('length', String(length));
   if (c.name) q.set('name', c.name);
   if (c.beat) {
     q.set('beat', c.beat.name);
@@ -38,7 +41,11 @@ const validSeed = (raw: string | null) => {
 
 /** Reads a challenge link's query; null unless it describes a ranked round the game can play. */
 export function parseChallenge(params: URLSearchParams): Challenge | null {
-  const category = parseCategory(`${params.get('mode')}:${params.get('system')}:${params.get('level')}`);
+  const raw = params.get('length');
+  const length = raw === null ? 10 : parseLength(raw);
+  if (length === null) return null;
+  const level = Number(params.get('level')) as Category['level'];
+  const category = parseCategory(categoryOf({ mode: params.get('mode') as Category['mode'], system: params.get('system') as Category['system'], level, length }));
   if (!category || !categoryFor(category)) return null;
   const seed = validSeed(params.get('seed'));
   const score = validScore(params.get('score'), maxScore(category));
@@ -51,14 +58,13 @@ export function parseChallenge(params: URLSearchParams): Challenge | null {
 }
 
 /** Whether a round is the one a challenge set: the same kind of round, drawn from the same seed. */
-export const isChallengeRound = (c: Challenge, round: Category & { seed: number }) =>
-  c.mode === round.mode && c.system === round.system && c.level === round.level && c.seed === round.seed;
+export const isChallengeRound = (c: Challenge, round: Category & { seed: number }) => categoryOf(c) === categoryOf(round) && c.seed === round.seed;
 
 // ---- Wording shared by the game and the link preview -------------------------
 
 export const A_FRIEND = 'A friend';
 /** The round, as one line: "Find It · Skeleton · Easy · 10 questions". */
-export const challengeRound = (c: Category) => `${roundName(c)} · ${roundLength(c.system, c.level)} questions`;
+export const challengeRound = (c: Category) => roundName(c);
 /** "1,240 points" */
 export const points = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'point' : 'points'}`;
 export const challengeTitle = (c: Challenge) => `A challenge from ${c.name || A_FRIEND}: ${points(c.score)}`;

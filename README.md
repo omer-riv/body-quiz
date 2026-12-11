@@ -13,7 +13,7 @@ A right answer also earns a **speed bonus** of up to 50 points, which shrinks st
 
 Once a question is answered, the game says what the structure does and one fun fact about it, where it has them (`src/facts.ts`; most are still to be written, and `npm run missing-facts` lists which).
 
-A round is 10 questions from one **system** (Skeleton, Muscles, Organs, Brain, or Everything) at one **level**. Easy asks for what most people have heard of (the skull, the biceps, the liver), Medium for more (the frontal bone, the rotator cuff, the spleen), Hard for everything the model has, about 360 structures. A system with fewer than 10 structures at a level has a shorter round: Brain at Easy has 6. Your best score for each combination is kept in the browser.
+A round asks about one **system** (Skeleton, Muscles, Organs, Brain, or Everything) at one **level**. Easy asks for what most people have heard of (the skull, the biceps, the liver), Medium for more (the frontal bone, the rotator cuff, the spleen), Hard for everything the model has, about 360 structures. **Questions** in the menu sets how long a round is: 10 questions, 20, or **All** of the system's structures at the level, each once (from 6 for Brain at Easy to 361 for Everything at Hard). A system with fewer than 10 structures at a level has a shorter round: Brain at Easy has 6. The menu offers only the lengths that ask more than a shorter one: 20 when there are more than 20 structures, All when there are more than 10. Your best score for each combination is kept in the browser.
 
 Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the right mouse button) to move. On a keyboard, Enter goes on to the next question, 1 to 4 pick Name It's answers, P switches Peel on and off, U undoes a peel, R puts every part back, H shows the whole body, and Esc closes the search or a part's card, or else leaves the round. Hover over a button to see its key.
 
@@ -21,9 +21,9 @@ Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the ri
 
 ## Battles
 
-Play live against up to 5 friends: everyone gets the same questions at the same moment, with a live scoreboard, and the most points wins. A battle is a way to play a round, not a mode: it works with Find It, Name It and Find by Function, on every system and level they have. Explore has no score, so it has no battles.
+Play live against up to 5 friends: everyone gets the same questions at the same moment, with a live scoreboard, and the most points wins. A battle is a way to play a round, not a mode: it works with Find It, Name It and Find by Function, on every system, level and number of questions they have. Explore has no score, so it has no battles.
 
-1. Pick the mode, system and level in the menu as usual, switch **Solo** to **⚔️ Battle** above the start button, and tap **Set up battle**.
+1. Pick the mode, system, level and number of questions in the menu as usual, switch **Solo** to **⚔️ Battle** above the start button, and tap **Set up battle**.
 2. Choose how long each question lasts (30 seconds by default in Find It and Find by Function, 20 in Name It), type your name and tap **Create battle**.
 3. Send the link to up to 5 friends. Each opens it, types a name and joins the lobby, where everyone sees who is in.
 4. The battle's creator taps **Start the battle** whenever they like. A 3-2-1 countdown runs on every screen at the same moment.
@@ -58,17 +58,17 @@ Find It, Name It and Find by Function have shared high-score tables, the same fo
 
 There are no accounts. When a round's score would make the top 10 of any of the three tables, the summary asks for a name and a **Submit**, then says where the score placed and picks it out on the table; the name is remembered for next time. A name can appear more than once on a table, once for each score that makes it. A score that wouldn't make a table isn't sent, and the summary just shows the table.
 
-**High scores** on the menu opens the table for the mode, system and level picked there (the Find It table when the mode is Explore). The screen names the table it is on, and **Filter** opens the modes, systems and levels to move to any other table. That doesn't change the round picked in the menu.
+**High scores** on the menu opens the table for the mode, system, level and number of questions picked there (the Find It table when the mode is Explore). Each number of questions has its own tables, since a longer round scores more. The screen names the table it is on, and **Filter** opens the modes, systems, levels and numbers of questions to move to any other table. That doesn't change the round picked in the menu.
 
 **Show all**, beside Filter, lists every score on the tables in the period instead, whatever its round: each row names its round, newest first, or highest first with **Highest**. It opens on This month and holds at most 200 scores. Only scores that made a table are there, since the game sends no others. Picking a table in Filter goes back to that table.
 
-Since anyone can type any name, the tables are on trust: the server only turns away scores no round could reach, which is more than 150 points a question, speed bonus included (1500 for most rounds, 900 for Brain at Easy). Scores from before the speed bonus, which stopped at 100 a question, are still on the tables. Names are tidied to single spaces, without control characters, at most 20 characters.
+Since anyone can type any name, the tables are on trust: the server only turns away scores no round could reach, which is more than 150 points a question, speed bonus included (1500 for most rounds of 10, 900 for Brain at Easy). Scores from before the speed bonus, which stopped at 100 a question, are still on the tables. Names are tidied to single spaces, without control characters, at most 20 characters.
 
 When the scores can't be reached, the game plays as usual: the summary leaves the tables out, and the high scores screen says they aren't available.
 
 ## Usage stats
 
-A page for the game's owner, at [`/stats`](https://vitals.smalldetour.app/stats), shows how the game is used: players and visits a day, who comes back, which modes, systems and levels are played and how often rounds are finished, which buttons and tools people use, which structures are hardest, how far people get in How to play, when they play, on what, from where, and how long the body takes to load. Nothing in the game links to it, and it asks for a password.
+A page for the game's owner, at [`/stats`](https://vitals.smalldetour.app/stats), shows how the game is used: players and visits a day, who comes back, which modes, systems, levels and numbers of questions are played and how often rounds are finished, which buttons and tools people use, which structures are hardest, how far people get in How to play, when they play, on what, from where, and how long the body takes to load. Nothing in the game links to it, and it asks for a password.
 
 The password is a secret of the Worker, set once (and changed the same way):
 

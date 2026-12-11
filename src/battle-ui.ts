@@ -22,7 +22,7 @@ import { BattleSocket, battleUrl, createBattle, deviceSecret, peekBattle, random
 import { h } from './dom';
 import { battlePlan, type BattlePlan, type Question } from './game';
 import { saveName, savedName } from './highscores';
-import { MAX_NAME_LENGTH, cleanName, maxScore, type Category } from './leaderboard';
+import { MAX_NAME_LENGTH, cleanName, fitLength, maxScore, roundLength, type Category } from './leaderboard';
 import { makeRng } from './rng';
 import type { Entry } from './structures';
 
@@ -143,7 +143,7 @@ function nameField(): { field: HTMLElement; input: HTMLInputElement; value: () =
 /** The screen that sets up a battle on the round picked in the menu. */
 export function battleSetup(round: Category, onCreate: (s: BattleSettings, name: string) => Promise<void>, onBack: () => void): HTMLElement {
   let timeout = defaultTimeout(round.mode);
-  const settings = (): BattleSettings => ({ mode: round.mode, system: round.system, level: round.level, timeout });
+  const settings = (): BattleSettings => ({ mode: round.mode, system: round.system, level: round.level, length: fitLength(round), timeout });
   const { field, value } = nameField();
   const note = h('p', { class: 'scores-note bad', 'aria-live': 'polite' });
   const chips = h('div', { class: 'choices' });
@@ -379,7 +379,7 @@ export class Battle {
   private prepare(view: BattleView): boolean {
     if (this.planFor !== view.code) {
       this.planFor = view.code;
-      this.plan = battlePlan(this.host.poolFor(view.settings), makeRng(view.seed), MAX_TIEBREAKS);
+      this.plan = battlePlan(this.host.poolFor(view.settings), makeRng(view.seed), MAX_TIEBREAKS, roundLength(view.settings));
     }
     return this.plan!.main.length === view.total;
   }
@@ -614,7 +614,7 @@ export class Battle {
     if (!mine || this.ended === view.code) return;
     this.ended = view.code;
     const { mode, system, level } = view.settings;
-    track('round_end', { mode, system, level, play: 'battle', score: mine.score, max: maxScore(view.settings), place: mine.place, players: view.standings.length });
+    track('round_end', { mode, system, level, length: String(fitLength(view.settings)), play: 'battle', score: mine.score, max: maxScore(view.settings), place: mine.place, players: view.standings.length });
   }
 
   /** The final standings; `live` when this player is in the battle and can ask for a rematch. */

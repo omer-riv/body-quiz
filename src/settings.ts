@@ -1,15 +1,18 @@
 // What the player has chosen, kept in the browser.
 import type { ModeId } from './game';
+import { categoryOf, parseLength, type Category, type RoundLength } from './leaderboard';
 import type { Level, SystemId } from './structures';
 
 export interface Settings {
   mode: ModeId;
   system: SystemId | 'all';
   level: Level;
+  /** How many questions a round asks. */
+  length: RoundLength;
 }
 
 const KEY = 'body-quiz:settings';
-const DEFAULTS: Settings = { mode: 'find', system: 'all', level: 1 };
+const DEFAULTS: Settings = { mode: 'find', system: 'all', level: 1, length: 10 };
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -28,15 +31,17 @@ function write(key: string, value: unknown): void {
 }
 
 export function loadSettings(): Settings {
-  return read(KEY, { ...DEFAULTS });
+  const s = read(KEY, { ...DEFAULTS });
+  return { ...s, length: parseLength(s.length) ?? DEFAULTS.length };
 }
 export function saveSettings(settings: Settings): void {
   write(KEY, settings);
 }
 
 const BEST = 'body-quiz:best';
-export function bestKey(s: Pick<Settings, 'mode' | 'system' | 'level'>): string {
-  return `${s.mode}:${s.system}:${s.level}`;
+/** A personal best is kept under its round's high-score category: "find:skeleton:1", "find:skeleton:1:20". */
+export function bestKey(s: Category): string {
+  return categoryOf(s);
 }
 export function bestScore(key: string): number {
   return read<Record<string, number>>(BEST, {})[key] ?? 0;

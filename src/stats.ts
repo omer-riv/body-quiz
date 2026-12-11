@@ -5,7 +5,7 @@
 import { FEATURES, PLAY_LABELS, RANGES, RANGE_LABELS, type Count, type FeatureId, type PlayKind, type QuestionStats, type Range, type Report, type RoundStats } from './analytics';
 import { h } from './dom';
 import { MODE_NAMES, type ModeId } from './game';
-import { parseCategory, roundName, systemName, type RoundSystem } from './leaderboard';
+import { LENGTH_NAMES, parseCategory, roundName, systemName, type RoundSystem } from './leaderboard';
 import { LAYER_NAMES, LEVEL_NAMES, type Layer, type Level } from './structures';
 import { optedOut, setOptedOut } from './track';
 import { STEPS } from './tutorial';
@@ -309,7 +309,7 @@ function render(report: Report): HTMLElement[] {
     h(
       'p',
       { class: 'lede' },
-      'Rounds by mode, system, level and how they are played. Finished is the share played to the end; Quit at question is how far rounds that were left got. Explore has no end, so its time is how long people stay in it.',
+      'Rounds by mode, system, level, number of questions and how they are played. Finished is the share played to the end; Quit at question is how far rounds that were left got. Explore has no end, so its time is how long people stay in it.',
     ),
     h(
       'div',
@@ -317,6 +317,7 @@ function render(report: Report): HTMLElement[] {
       h('section', { class: 'card wide' }, h('h3', null, 'Modes'), roundTable(report.modes, modeName)),
       h('section', { class: 'card wide' }, h('h3', null, 'Systems'), roundTable(report.systems, (k) => systemName(k as RoundSystem))),
       card('Levels', roundTable(report.levels, levelName, { scored: false })),
+      card('Questions', roundTable(report.lengths, (k) => LENGTH_NAMES[k as keyof typeof LENGTH_NAMES] ?? k, { scored: false })),
       card('Solo, challenge or battle', roundTable(report.plays, (k) => PLAY_LABELS[k as PlayKind] ?? k, { scored: false })),
       h('section', { class: 'card wide' }, h('h3', null, 'Most played rounds'), roundTable(report.rounds, roundKindName)),
     ),
