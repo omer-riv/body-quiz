@@ -53,14 +53,16 @@ describe('categoryFor and parseCategory', () => {
     expect(categoryFor({ mode: 'function', system: 'brain', level: 1, length: 'all' })).toBe('function:brain:1');
   });
 
-  it('plays Find by Function on the brain alone, where every structure has a clue', () => {
-    expect(systemsFor('function')).toEqual(['brain']);
+  it('plays Find by Function on the organs and the brain, where every structure has a clue', () => {
+    expect(systemsFor('function')).toEqual(['organs', 'brain']);
     expect(systemsFor('find')).toEqual(BOARD_SYSTEMS);
     expect(parseCategory('function:brain:3')).toEqual({ mode: 'function', system: 'brain', level: 3, length: 10 });
     expect(parseCategory('function:brain:3:20')).toEqual({ mode: 'function', system: 'brain', level: 3, length: 20 });
+    expect(parseCategory('function:organs:2:all')).toEqual({ mode: 'function', system: 'organs', level: 2, length: 'all' });
     expect(parseCategory('function:all:3')).toBeNull();
+    expect(parseCategory('function:skeleton:1')).toBeNull();
     // The high scores screen opens on a table the mode has.
-    expect(scoresViewFor({ mode: 'function', system: 'organs', level: 2, length: 20 })).toEqual({ mode: 'function', system: 'brain', level: 2, length: 'all' });
+    expect(scoresViewFor({ mode: 'function', system: 'muscles', level: 2, length: 20 })).toEqual({ mode: 'function', system: 'organs', level: 2, length: 20 });
   });
 
   it('rejects made-up categories', () => {
