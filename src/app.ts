@@ -5,7 +5,7 @@ import { randomSeed } from './battle-client';
 import { Battle, PLAY_NAMES, battleSetup, type BattleAsk, type BattleHost } from './battle-ui';
 import { Body, type Part } from './body';
 import { showShortcutTips } from './dom';
-import { clueFor, factFor } from './facts';
+import { CLUE_ASKS, clueFor, factFor } from './facts';
 import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
 import { icon } from './icons';
@@ -483,9 +483,10 @@ export class App implements BattleHost {
     if (isTapped(round.mode)) {
       if (this.focused) this.body.setFocus(null);
       this.focused = false;
-      const clue = round.mode === 'function' ? clueFor(question.target.name) : undefined;
-      $('prompt-kind').textContent = clue ? 'Which part of the brain…' : `Find · ${SYSTEM_NAMES[question.target.system]}`;
-      // A structure without a clue is asked for by name. The tests see that the brain has none.
+      const ask = CLUE_ASKS[question.target.system];
+      const clue = round.mode === 'function' && ask ? clueFor(question.target.name) : undefined;
+      $('prompt-kind').textContent = clue ? ask! : `Find · ${SYSTEM_NAMES[question.target.system]}`;
+      // A structure without a clue is asked for by name. The tests see that the systems played have none.
       $('prompt-text').textContent = clue ? `${clue}?` : question.target.name;
       $('skip').hidden = false;
       this.drawTries();

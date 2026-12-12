@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLUES, FACTS } from '../src/facts';
-import { entries, type Level, type PartInfo } from '../src/structures';
+import { CLUE_ASKS, CLUES, FACTS } from '../src/facts';
+import { systemsFor } from '../src/leaderboard';
+import { entries, type Level, type PartInfo, type SystemId } from '../src/structures';
 
 const parts: PartInfo[] = JSON.parse(readFileSync('public/body/manifest.json', 'utf8')).parts;
 const LEVELS: Level[] = [1, 2, 3];
@@ -37,15 +38,17 @@ describe('facts', () => {
 });
 
 describe('clues', () => {
-  const brain = (level: Level) => entries(parts, level).filter((e) => e.system === 'brain');
+  const played = systemsFor('function');
+  const asked = (level: Level) => entries(parts, level).filter((e) => played.includes(e.system));
 
-  it('has one for every structure of the brain at every level, and for nothing else', () => {
-    const asked = new Set(LEVELS.flatMap((level) => brain(level).map((e) => e.name)));
-    for (const name of asked) expect(CLUES[name], `"${name}" has no clue`).toBeTruthy();
-    for (const name of Object.keys(CLUES)) expect(asked.has(name), `"${name}" is not a structure of the brain`).toBe(true);
+  it('has one for every structure of the systems Find by Function is played on, at every level, and for nothing else', () => {
+    const names = new Set(LEVELS.flatMap((level) => asked(level).map((e) => e.name)));
+    for (const name of names) expect(CLUES[name], `"${name}" has no clue`).toBeTruthy();
+    for (const name of Object.keys(CLUES)) expect(names.has(name), `"${name}" is not a structure Find by Function asks for`).toBe(true);
+    for (const system of played) expect(CLUE_ASKS[system as SystemId], system).toMatch(/^Which part of the .+…$/);
   });
 
-  it('are each the end of "Which part of the brain …?", short enough for the top of a phone', () => {
+  it('are each the end of "Which part of the … …?", short enough for the top of a phone', () => {
     for (const [name, clue] of Object.entries(CLUES)) {
       expect(clue, name).toMatch(/^[a-z].*[a-z]$/);
       expect(clue.length, `${name}: "${clue}" is too long`).toBeLessThanOrEqual(50);
