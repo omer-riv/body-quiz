@@ -20,6 +20,7 @@ Use these words the same way in the UI, the README, comments and names:
 - **High scores**: the shared tables, kept by the Worker, one per round kind (`find:skeleton:1`, a *category* in the code), each over three **periods**: this week, this month, all time. **Table** is one of them; the code's `Boards` is a category's three. The **personal best** is the player's own, kept in the browser.
 - **Usage stats**: what the game records about how it is played (an **event**, `src/analytics.ts`) and the password-protected page at `/stats` that adds them up. A **visit** is one opening of the app; a **player** is one browser.
 - **Ghost**: a part drawn as a glassy outline. **Peel**: to take parts away to see behind them. **Focus**: some parts solid, the rest ghosts.
+- **Glass**: a part drawn see-through in its own colours, around a focus. **Show more** and **Show less** bring in and take away **rings** of them around an answer (`src/around.ts`).
 
 ## Checks
 

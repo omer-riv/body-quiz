@@ -101,6 +101,8 @@
           <button id="peel" data-tip="Take parts away" aria-keyshortcuts="P" aria-pressed="false">Peel</button>
           <button id="undo" data-tip="Bring back the last part you took away" aria-keyshortcuts="U" hidden>Undo</button>
           <button id="restore" data-tip="Bring back every part you took away" aria-keyshortcuts="R" hidden>Put back</button>
+          <button id="more" data-tip="Show the parts around it" aria-keyshortcuts="M" hidden>Show more</button>
+          <button id="less" data-tip="Take away the parts shown last" aria-keyshortcuts="L" hidden>Show less</button>
           <button id="skip" hidden>Show me</button>
         </div>
         <nav id="layers" aria-label="Layers"></nav>
@@ -113,6 +115,11 @@
       <p id="summary-best" class="best"></p>
       <div id="summary-challenge"></div>
       <div id="summary-scores"></div>
+      <div id="summary-around" hidden>
+        <span id="summary-around-name"></span>
+        <button id="summary-more">Show more</button>
+        <button id="summary-less">Show less</button>
+      </div>
       <ol id="summary-list"></ol>
       <button id="again" class="primary">Play again</button>
       <button id="to-menu" class="ghost">Menu</button>

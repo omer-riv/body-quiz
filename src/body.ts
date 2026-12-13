@@ -1,6 +1,7 @@
 // The 3D body: loading its parts (public/body/, see scripts/build-body.py) and
 // how each one is drawn: solid, as a ghost, lit up, or not at all.
 import * as THREE from 'three';
+import { ringsAround } from './around';
 import { LAYERS, baseName, type Layer, type PartInfo } from './structures';
 
 export interface Part extends PartInfo {
@@ -94,8 +95,15 @@ function ghostMaterial(): THREE.ShaderMaterial {
   });
 }
 
+// The x-ray: what is in focus, drawn faintly over the glass in front of it, so it shows through.
+function xrayMaterial(color: number): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false });
+}
+
 export class Body {
   readonly root = new THREE.Group();
+  /** The x-rays of the parts in focus while there is glass around them. View.pick leaves them out. */
+  readonly xray = new THREE.Group();
   readonly parts = new Map<string, Part>();
   credit = '';
   /** Called whenever what is drawn changes. */
@@ -108,6 +116,13 @@ export class Body {
   private peels: string[][] = [];
   private readonly glows = new Map<string, Glow>();
   private focus: Set<string> | null = null;
+  /** Parts drawn as glass around the focus: Show more's rings. */
+  private context = new Set<string>();
+  private readonly glass = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly xrays = new Map<string, THREE.Mesh>();
+  private readonly xrayMaterials = new Map<Glow | 'none', THREE.MeshBasicMaterial>();
+  private readonly points = new Map<string, Float32Array>();
+  private readonly rings = new Map<string, string[][]>();
 
   /** Loads the body layer by layer. progress goes from 0 to 1. */
   async load(onProgress: (progress: number) => void): Promise<void> {
@@ -120,6 +135,7 @@ export class Body {
     this.root.scale.set(sx / 1000, sy / 1000, sz / 1000);
     this.root.position.set((mx - (mx + sx / 2)) / 1000, 0, (mz - (mz + sz / 2)) / 1000);
     this.root.updateMatrixWorld(true);
+    this.root.add(this.xray);
 
     const total = Object.values(manifest.layers).reduce((a, b) => a + b, 0);
     let loaded = 0;
@@ -208,9 +224,13 @@ export class Body {
     this.refresh();
   }
 
-  /** Shows these parts solid and everything else as a ghost, whatever the layers say. null ends it. */
-  setFocus(ids: readonly string[] | null): void {
+  /**
+   * Shows these parts solid and everything else as a ghost, whatever the layers say. null ends it.
+   * The parts `around` them are drawn as glass, in their own colours, so what is in focus shows through.
+   */
+  setFocus(ids: readonly string[] | null, around: readonly string[] = []): void {
     this.focus = ids ? new Set(ids) : null;
+    this.context = new Set(ids ? around : []);
     this.refresh();
   }
 
@@ -231,11 +251,13 @@ export class Body {
     // What isn't solid mostly isn't drawn. The skin leaves a ghost, an outline
     // of the body to find your way by, and in focus the skeleton does too.
     const outline = part.kind === 'skin' || (this.focus !== null && part.layer === 'bone');
-    const ghost = !solid && outline;
-    mesh.visible = solid || ghost;
+    const glass = !solid && this.context.has(part.id);
+    const ghost = !solid && !glass && outline;
+    mesh.visible = solid || glass || ghost;
+    this.drawXray(part, solid && this.context.size > 0);
     if (!mesh.visible) return;
-    mesh.material = solid ? material : this.ghost;
-    mesh.renderOrder = solid ? 0 : 1;
+    mesh.material = solid ? material : glass ? this.glassOf(part) : this.ghost;
+    mesh.renderOrder = solid ? 0 : glass ? 1 : 2;
     const glow = solid ? this.glows.get(part.id) : undefined;
     if (glow) {
       material.emissive.setHex(GLOW[glow][0]);
@@ -246,6 +268,77 @@ export class Body {
   }
 
   // ---- Where things are ----------------------------------------------------
+
+  /**
+   * The parts around some parts, nearest first, in rings (src/around.ts), for Show more.
+   * Everything but the skin, which stays an outline. Worked out once for each structure.
+   */
+  around(ids: readonly string[]): string[][] {
+    const key = ids.join(' ');
+    let rings = this.rings.get(key);
+    if (!rings) {
+      const inside = new Set(ids);
+      const shape = (part: Part) => ({ id: part.id, box: part.box, points: () => this.pointsOf(part) });
+      const all = [...this.parts.values()];
+      const target = all.filter((p) => inside.has(p.id)).map(shape);
+      rings = ringsAround(target, all.filter((p) => !inside.has(p.id) && p.kind !== 'skin' && p.layer !== 'skin').map(shape));
+      this.rings.set(key, rings);
+    }
+    return rings;
+  }
+
+  private drawXray(part: Part, on: boolean): void {
+    let xray = this.xrays.get(part.id);
+    if (!on) {
+      if (xray) xray.visible = false;
+      return;
+    }
+    if (!xray) {
+      xray = new THREE.Mesh(part.mesh.geometry);
+      xray.matrixAutoUpdate = false;
+      xray.matrix.copy(part.mesh.matrix);
+      xray.renderOrder = 3;
+      this.xray.add(xray);
+      this.xrays.set(part.id, xray);
+    }
+    const glow = this.glows.get(part.id) ?? 'none';
+    let material = this.xrayMaterials.get(glow);
+    if (!material) this.xrayMaterials.set(glow, (material = xrayMaterial(glow === 'none' ? 0x8fc4ff : GLOW[glow][0])));
+    xray.material = material;
+    xray.visible = true;
+  }
+
+  private glassOf(part: Part): THREE.MeshStandardMaterial {
+    let glass = this.glass.get(part.id);
+    if (!glass) {
+      glass = part.material.clone();
+      glass.transparent = true;
+      glass.opacity = 0.38;
+      glass.depthWrite = false;
+      glass.emissive.setHex(0);
+      this.glass.set(part.id, glass);
+    }
+    return glass;
+  }
+
+  /** A part's points in the world, x y z in turn, in metres. */
+  private pointsOf(part: Part): Float32Array {
+    let points = this.points.get(part.id);
+    if (!points) {
+      // Stored as 0..65535 over the body's box (see add).
+      const raw = part.mesh.geometry.getAttribute('position').array as Uint16Array;
+      const e = part.mesh.matrixWorld.elements;
+      points = new Float32Array(raw.length);
+      for (let i = 0; i < raw.length / 3; i++) {
+        const x = raw[i * 3] / 65535, y = raw[i * 3 + 1] / 65535, z = raw[i * 3 + 2] / 65535;
+        points[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        points[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        points[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+      this.points.set(part.id, points);
+    }
+    return points;
+  }
 
   /** The box around some parts, to point the camera at. */
   boxOf(ids: readonly string[]): THREE.Box3 {

@@ -188,6 +188,12 @@ button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color:
 #summary-list li b { font-variant-numeric: tabular-nums; color: var(--good); }
 #summary-list li.missed b { color: var(--bad); }
 #summary button + button { margin-top: 8px; }
+#summary-around { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; margin-top: 14px; padding: 6px; border-radius: 12px; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#summary-around[hidden] { display: none; }
+#summary-around span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; padding-left: 4px; }
+#summary #summary-around button { margin-top: 0; padding: 7px 9px; font-size: 0.78rem; border-radius: 10px; }
+#summary-around + #summary-list { margin-top: 8px; }
+#tools button:disabled, #summary-around button:disabled { opacity: 0.4; }
 #summary .scores button + button { margin-top: 0; }
 .best + .ghost { margin-top: 8px; }
 .menu-links { display: flex; flex-direction: column; gap: 8px; }
