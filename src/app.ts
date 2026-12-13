@@ -418,6 +418,7 @@ export class App implements BattleHost {
     if (mode === 'explore') {
       this.useLevel(3);
       if (!this.findable.length) this.findable = searchable([...this.body.parts.values()]);
+      this.showAnswer(null);
       $('prompt-kind').textContent = 'Explore';
       $('prompt-text').textContent = 'Tap any part';
       $('progress').textContent = '';
@@ -476,6 +477,7 @@ export class App implements BattleHost {
     this.hideToast();
     $('next').hidden = true;
     $('fact').hidden = true;
+    this.showAnswer(null);
     if (!this.inBattle) {
       $('progress').textContent = `${round.index + 1} / ${round.questions.length}`;
       $('score').textContent = String(round.score);
@@ -588,6 +590,8 @@ export class App implements BattleHost {
     const result = round.results[round.results.length - 1];
     track('question', { ...this.roundProps(), structure: result.target.name, outcome: how, points: result.points, misses: result.misses, ms: Date.now() - this.askedAt });
     $('skip').hidden = true;
+    // Find by Function keeps its clue at the top and adds what it was about under it.
+    if (round.mode === 'function') this.showAnswer(result.target.name, correct);
     if (this.inBattle) return this.battleAnswered(correct);
     $('score').textContent = String(round.score);
     clearTimeout(this.timer);
@@ -603,6 +607,17 @@ export class App implements BattleHost {
       $('next').hidden = false;
       $('next').textContent = round.index + 1 >= round.questions.length ? 'See your score' : 'Next';
     }
+  }
+
+  /** The line under the question that names its answer, or hides it with null. */
+  private showAnswer(name: string | null, correct = true): void {
+    const el = $('prompt-answer');
+    // The tries under the bar are over once there is an answer, and the bar is taller now.
+    if (name) $('tries').replaceChildren();
+    el.hidden = !name;
+    el.textContent = name ? `${correct ? '✓' : '→'} ${name}` : '';
+    el.classList.toggle('missed', !correct);
+    this.placeToast();
   }
 
   private advance(): void {
@@ -686,6 +701,7 @@ export class App implements BattleHost {
     $('options').hidden = true;
     $('skip').hidden = true;
     $('tries').replaceChildren();
+    this.showAnswer(null);
     $('prompt-kind').textContent = 'Battle';
     $('prompt-text').textContent = text;
     $('progress').textContent = '';
@@ -1046,6 +1062,7 @@ export class App implements BattleHost {
     this.useLevel(3);
     this.tutorial = new Tutorial();
     track('tutorial', { action: 'start', from: after });
+    this.showAnswer(null);
     $('prompt-kind').textContent = 'How to play';
     $('score').textContent = '';
     $('coach').hidden = false;
@@ -1120,8 +1137,20 @@ export class App implements BattleHost {
     el.textContent = text;
     el.className = tone;
     el.hidden = false;
+    this.placeToast();
     clearTimeout(this.toastTimer);
     if (ms) this.toastTimer = window.setTimeout(() => (el.hidden = true), ms);
+  }
+  /** Keeps the toast and a battle's scoreboard clear of the top bar, which grows when a clue's answer is under it. */
+  private placeToast(): void {
+    const bar = $('top').getBoundingClientRect().bottom;
+    const board = $('battle-board');
+    board.style.top = '';
+    if (board.childElementCount && board.getBoundingClientRect().top < bar + 4) board.style.top = `${bar + 4}px`;
+    const el = $('toast');
+    el.style.top = '';
+    const below = Math.max(bar, board.childElementCount ? board.getBoundingClientRect().bottom : 0) + 8;
+    if (!el.hidden && el.getBoundingClientRect().top < below) el.style.top = `${below}px`;
   }
   private hideToast(): void {
     clearTimeout(this.toastTimer);
