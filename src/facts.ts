@@ -2,6 +2,8 @@
 // and what Find by Function asks about it (CLUES, at the end).
 // A structure without an entry here just shows nothing: fill them in as you go
 // (`npm run missing-facts` lists the ones left).
+import type { SystemId } from './structures';
+
 export interface Fact {
   /** What it is or does, in one plain sentence. */
   does: string;
@@ -731,9 +733,9 @@ export function factFor(structure: string): Fact | undefined {
 }
 
 // What Find by Function asks: what a structure does, as the end of the question
-// "Which part of the brain …?". Every structure of the brain has one, at every
-// level, and no two are alike: a clue has to point at one structure only among
-// those of its level.
+// "Which part of the brain …?" or "Which part of the body …?" (CLUE_ASKS).
+// Every structure of the brain and the organs has one, at every level, and no
+// two are alike: a clue has to point at one structure only among those of its level.
 export const CLUES: Record<string, string> = {
   'Frontal lobe': 'plans, decides and starts your movements',
   'Parietal lobe': 'feels touch and maps the space around you',
@@ -781,6 +783,74 @@ export const CLUES: Record<string, string> = {
   'Third ventricle': 'holds fluid in a slit between the two thalami',
   'Fourth ventricle': 'lets the fluid out to flow around the brain',
   'Fornix': 'carries signals out of the hippocampus',
+  // Organs and vessels: the end of "Which part of the body …?". Where a
+  // structure does the same job as its neighbours, the clue says where it is.
+  'Heart': 'pumps blood around the whole body',
+  'Lungs': 'takes oxygen from the air you breathe in',
+  'Upper lobe of the lung': 'reaches up above the collarbone',
+  'Middle lobe of the lung': 'is found in the right lung only',
+  'Lower lobe of the lung': 'rests on the diaphragm at the base of the chest',
+  'Windpipe (trachea)': 'carries air down the neck into the chest',
+  'Bronchi': 'splits the airway to reach each lung',
+  'Food pipe (esophagus)': 'carries swallowed food down to the stomach',
+  'Stomach': 'churns food with acid to break it down',
+  'Liver': 'clears toxins from the blood and makes bile',
+  'Gallbladder': 'stores bile and squeezes it out after a meal',
+  'Pancreas': 'makes insulin and digestive juices',
+  'Spleen': 'filters worn-out red blood cells from the blood',
+  'Kidneys': 'filters waste out of the blood into urine',
+  'Adrenal glands': 'sits on top of the kidneys and makes cortisol',
+  'Bladder': 'stores urine until you go to the toilet',
+  'Ureters': 'carries urine from the kidneys to the bladder',
+  'Urethra': 'drains urine from the bladder to the outside',
+  'Small intestine': 'digests food and absorbs it into the blood',
+  'Duodenum': 'mixes food with bile and pancreatic juice',
+  'Jejunum': 'absorbs most of the nutrients from your food',
+  'Ileum': 'absorbs vitamin B12 and recycles bile',
+  'Large intestine (colon)': 'absorbs water from what is left of your food',
+  'Rectum': 'holds stool until you go to the toilet',
+  'Appendix': 'is a small pouch at the start of the colon',
+  'Thymus': 'trains infection-fighting T cells in childhood',
+  'Testicles': 'makes sperm and testosterone',
+  'Epididymis': 'stores sperm while they mature',
+  'Vas deferens': 'carries sperm up from the testicles',
+  'Seminal vesicles': 'makes most of the fluid in semen',
+  'Prostate': 'wraps around the urethra just below the bladder',
+  'Penis': 'fills with blood to become erect',
+  'Eyes': 'turns light into signals for the brain',
+  'Ears': 'catches sound waves from the air around you',
+  'Lips': 'seals the mouth and shapes your words',
+  'Gums': 'seals around the base of each tooth',
+  'Aorta': 'carries blood from the heart to the whole body',
+  'Coronary arteries': 'feeds the heart muscle itself',
+  'Cardiac veins': 'drains used blood from the heart muscle',
+  'Pulmonary artery': 'carries blood from the heart to the lungs',
+  'Pulmonary veins': 'brings fresh blood back from the lungs',
+  'Superior vena cava': 'returns blood from the upper body to the heart',
+  'Inferior vena cava': 'returns blood from the lower body to the heart',
+  'Carotid artery': 'carries blood up the neck to the head',
+  'Jugular vein': 'drains blood from the head down the neck',
+  'Subclavian artery': 'carries blood under the collarbone to the arm',
+  'Subclavian vein': 'returns blood from the arm under the collarbone',
+  'Brachiocephalic artery': 'feeds the right arm and right side of the head',
+  'Brachiocephalic veins': 'joins up to form the superior vena cava',
+  'Celiac trunk': 'is the aorta\'s first branch to the gut',
+  'Gastric artery': 'carries blood to the stomach',
+  'Hepatic artery': 'brings oxygen-rich blood to the liver',
+  'Splenic artery': 'carries blood to the spleen',
+  'Splenic vein': 'drains blood from the spleen toward the liver',
+  'Mesenteric arteries': 'carries blood to the intestines',
+  'Superior mesenteric vein': 'drains blood from the intestines toward the liver',
+  'Renal artery': 'carries blood to the kidney to be cleaned',
+  'Renal vein': 'returns cleaned blood from the kidney',
+  'Iliac arteries': 'carries blood to the pelvis and legs',
+  'Iliac veins': 'returns blood from the legs and pelvis',
+};
+
+/** How Find by Function starts its question on each system it is played on. */
+export const CLUE_ASKS: Partial<Record<SystemId, string>> = {
+  brain: 'Which part of the brain…',
+  organs: 'Which part of the body…',
 };
 
 export function clueFor(structure: string): string | undefined {

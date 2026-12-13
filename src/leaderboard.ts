@@ -44,9 +44,9 @@ export const RANKED_MODES: ModeId[] = ['find', 'name', 'function'];
 export const BOARD_SYSTEMS: RoundSystem[] = ['all', ...SYSTEMS];
 /**
  * The systems a mode can be played on. Find by Function needs a clue for every
- * structure (CLUES in src/facts.ts), and only the brain's have one.
+ * structure (CLUES in src/facts.ts), and only the brain's and the organs' have one.
  */
-export const systemsFor = (mode: ModeId): RoundSystem[] => (mode === 'function' ? ['brain'] : BOARD_SYSTEMS);
+export const systemsFor = (mode: ModeId): RoundSystem[] => (mode === 'function' ? ['organs', 'brain'] : BOARD_SYSTEMS);
 export const LEVELS: Level[] = [1, 2, 3];
 
 /**
