@@ -140,8 +140,8 @@ export class View {
     this.flight = { from: this.camera.position.clone(), to, fromTarget: this.controls.target.clone(), toTarget: target, start: performance.now(), ms: 850 };
   }
 
-  /** Flies to some parts, from the side of the body they are on. */
-  flyToParts(ids: readonly string[], animate = true): void {
+  /** Flies to some parts, from the side of the body they are on, or with keepView from where the camera looks now. */
+  flyToParts(ids: readonly string[], animate = true, keepView = false): void {
     const box = this.body.boxOf(ids);
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3());
@@ -153,7 +153,7 @@ export class View {
     // What lies in one half of the brain alone is on its outer face or inside it: look from that side.
     const halfBrain = ids.every((id) => this.body.parts.get(id)?.layer === 'brain') && Math.abs(c.x) > Math.max(size.x / 2, 0.02);
     const x = halfBrain ? Math.sign(c.x) * 1.6 : c.x * 2.2;
-    this.flyTo(sphere, new THREE.Vector3(x, 0.18, back ? -1 : 1), animate, half);
+    this.flyTo(sphere, keepView ? undefined : new THREE.Vector3(x, 0.18, back ? -1 : 1), animate, half);
   }
 
   /** The whole body, from the front. */
@@ -171,6 +171,7 @@ export class View {
     const x = (clientX - rect.left) * ratio;
     const y = (clientY - rect.top) * ratio;
     const restore: [THREE.Mesh, THREE.Material | THREE.Material[], boolean][] = [];
+    this.body.xray.visible = false;
     for (const part of this.body.parts.values()) {
       restore.push([part.mesh, part.mesh.material, part.mesh.visible]);
       const solid = part.mesh.visible && this.body.isSolid(part);
@@ -193,6 +194,7 @@ export class View {
       mesh.material = material;
       mesh.visible = visible;
     }
+    this.body.xray.visible = true;
     const id = (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
     return id ? this.pickIds[id - 1] ?? null : null;
   }

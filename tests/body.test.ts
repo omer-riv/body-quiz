@@ -16,6 +16,19 @@ function body(...ids: string[]): Body {
 }
 const peeled = (b: Body) => [...b.parts.values()].filter((p) => !b.isSolid(p)).map((p) => p.id);
 
+describe('Glass', () => {
+  it('draws the parts around a focus as glass, which cannot be tapped, and ends with the focus', () => {
+    const b = body('a', 'b', 'c');
+    b.setFocus(['a'], ['b']);
+    const part = (id: string) => b.parts.get(id)!;
+    expect(['a', 'b', 'c'].map((id) => b.isSolid(part(id)))).toEqual([true, false, false]);
+    expect(['a', 'b', 'c'].map((id) => part(id).mesh.visible)).toEqual([true, true, false]);
+    expect((part('b').mesh.material as THREE.Material).transparent).toBe(true);
+    b.setFocus(['a']);
+    expect(part('b').mesh.visible).toBe(false);
+  });
+});
+
 describe('Peeling', () => {
   it('undoes the latest peel first, a whole group at a time', () => {
     const b = body('a', 'b', 'c', 'd');

@@ -36,6 +36,8 @@ export const FEATURES = {
   find: 'Find (opened)',
   find_pick: 'Find (picked a result)',
   show_me: 'Show me',
+  show_more: 'Show more (answer)',
+  show_less: 'Show less (answer)',
   summary_part: 'Summary: tapped a structure',
   play_again: 'Play again',
   menu_options: 'Menu: opened the round options (phone)',

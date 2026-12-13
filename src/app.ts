@@ -35,7 +35,7 @@ const MODE_HINTS: Record<ModeId, string> = {
 const MODES: ModeId[] = ['find', 'name', 'function', 'explore'];
 const LAYER_DOTS: Record<Layer, string> = { skin: '#c79676', muscle: '#c0443e', bone: '#e2d6b5', organ: '#d98a94', vessel: '#5a7be0', brain: '#e0b0c0' };
 // The keys that press a round's buttons, by the button's id (`App.shortcut`).
-const SHORTCUTS = new Map(Object.entries({ enter: 'next', p: 'peel', u: 'undo', r: 'restore', h: 'home' }));
+const SHORTCUTS = new Map(Object.entries({ enter: 'next', p: 'peel', u: 'undo', r: 'restore', m: 'more', l: 'less', h: 'home' }));
 
 // What a round starts with on screen. The player can change it from there.
 const START_LAYERS: Record<SystemId | 'all', Layer[]> = {
@@ -81,6 +81,9 @@ export class App implements BattleHost {
   private found: Entry[] = [];
   private foundIndex = 0;
   private peeling = false;
+  /** Show more and Show less, on an answer or a summary's line: the structure, the rings of parts around it, how many are shown. */
+  private around: { parts: string[]; rings: string[][] | null; shown: number; where: 'hud' | 'summary' } | null = null;
+  private aroundTimer = 0;
   private selected: string[] = [];
   private focused = false;
   /** When the question on screen appeared, for the speed bonus. */
@@ -344,6 +347,7 @@ export class App implements BattleHost {
     this.round = null;
     this.playing = null;
     this.peeling = false;
+    this.endAround();
     this.selected = [];
     this.closeSearch();
     this.focused = false;
@@ -475,6 +479,7 @@ export class App implements BattleHost {
     this.askedAt = Date.now();
     this.body.clearGlows();
     this.hideToast();
+    this.endAround();
     $('next').hidden = true;
     $('fact').hidden = true;
     this.showAnswer(null);
@@ -606,6 +611,7 @@ export class App implements BattleHost {
     } else {
       $('next').hidden = false;
       $('next').textContent = round.index + 1 >= round.questions.length ? 'See your score' : 'Next';
+      this.offerAround(round.question!.target.parts, 'hud');
     }
   }
 
@@ -772,6 +778,7 @@ export class App implements BattleHost {
     this.body.clearGlows();
     this.body.setFocus(null);
     this.body.restore();
+    this.endAround();
     $('hud').hidden = true;
     $('summary').hidden = false;
     // The title is for what was known, not how fast: the share of the points before the speed bonus.
@@ -801,6 +808,8 @@ export class App implements BattleHost {
           this.body.setFocus(result.target.parts);
           this.body.glow('pick', result.target.parts);
           this.view.flyToParts(result.target.parts);
+          this.offerAround(result.target.parts, 'summary');
+          $('summary-around-name').textContent = result.target.name;
         };
         return li;
       }),
@@ -974,6 +983,8 @@ export class App implements BattleHost {
       this.used('restore');
       this.told({ kind: 'restore' });
     };
+    $('more').onclick = $('summary-more').onclick = () => this.showAround(1);
+    $('less').onclick = $('summary-less').onclick = () => this.showAround(-1);
     $('card-focus').onclick = () => {
       if (!this.selected.length) return;
       this.focused = !this.focused;
@@ -999,7 +1010,8 @@ export class App implements BattleHost {
 
   /**
    * On a keyboard, a round's buttons have keys: Enter for Next, 1 to 4 for Name It's
-   * answers, P for Peel, U for Undo, R for Put back, H for Whole body, and Esc to close
+   * answers, P for Peel, U for Undo, R for Put back, M for Show more, L for Show less,
+   * H for Whole body, and Esc to close
    * the search or a part's card, or else to press ✕. Each does what its button does.
    */
   private shortcut(event: KeyboardEvent): void {
@@ -1023,11 +1035,68 @@ export class App implements BattleHost {
     button.click();
   }
 
-  /** Shows Undo and Put back while anything is peeled. */
+  /** Shows Undo and Put back while anything is peeled, but not on an answer, where Show more and Show less take their place. */
   private drawPeeled(): void {
-    const none = this.body.peeledCount === 0;
+    const none = this.body.peeledCount === 0 || this.around?.where === 'hud';
     $('undo').hidden = none;
     $('restore').hidden = none;
+  }
+
+  // ---- Show more and Show less ---------------------------------------------
+
+  /**
+   * On an answer, or a line of the summary tapped, Show more and Show less take Peel's place:
+   * nothing can be peeled there, but the parts around the structure can be brought in, ring by ring.
+   */
+  private offerAround(parts: string[], where: 'hud' | 'summary'): void {
+    const around = (this.around = { parts, rings: null as string[][] | null, shown: 0, where });
+    // The rings take a moment to work out: do it once the camera has arrived, so Show more is quick.
+    clearTimeout(this.aroundTimer);
+    this.aroundTimer = window.setTimeout(() => (around.rings ??= this.body.around(parts)), 1000);
+    if (where === 'hud') $('peel').hidden = true;
+    this.drawPeeled();
+    this.drawAround();
+  }
+
+  private endAround(): void {
+    const was = this.around;
+    this.around = null;
+    clearTimeout(this.aroundTimer);
+    this.drawAround();
+    if (was?.where === 'hud' && this.playing) {
+      $('peel').hidden = this.playing === 'name';
+      this.drawPeeled();
+    }
+  }
+
+  /** Brings in the next ring of parts around the structure, or takes the last one away, and fits the camera to what is shown. */
+  private showAround(by: 1 | -1): void {
+    const around = this.around;
+    if (!around) return;
+    around.rings ??= this.body.around(around.parts);
+    const shown = Math.max(0, Math.min(around.rings.length, around.shown + by));
+    if (shown === around.shown) return;
+    around.shown = shown;
+    this.used(by > 0 ? 'show_more' : 'show_less', String(shown));
+    const ring = around.rings.slice(0, shown).flat();
+    this.body.setFocus(around.parts, ring);
+    this.focused = true;
+    this.view.flyToParts([...around.parts, ...ring], true, true);
+    this.drawAround();
+  }
+
+  private drawAround(): void {
+    const around = this.around;
+    const rings = around?.rings?.length ?? Infinity;
+    for (const where of ['hud', 'summary'] as const) {
+      const [more, less] = where === 'hud' ? [$('more'), $('less')] : [$('summary-more'), $('summary-less')];
+      const on = around?.where === where;
+      (where === 'hud' ? more : $('summary-around')).hidden = !on;
+      less.hidden = where === 'hud' && !on;
+      if (!on) continue;
+      more.toggleAttribute('disabled', around!.shown >= rings);
+      less.toggleAttribute('disabled', around!.shown === 0);
+    }
   }
 
   private drawLayers(): void {
