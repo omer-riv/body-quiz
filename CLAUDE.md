@@ -12,7 +12,7 @@ Use these words the same way in the UI, the README, comments and names:
 - **System**: which part of the body a round asks about: Skeleton, Muscles, Organs (the organ and vessel layers), Brain, or Everything (`SystemId`).
 - **Level**: Easy, Medium, Hard. It decides which structures exist, not only which are asked: the skull is one structure at Easy and several bones after.
 - **Length**: how many questions a round asks: 10, 20 or All (`RoundLength`). The menu calls it **Questions**. It is part of a round's kind, like the level, so each length has its own high-score tables.
-- **Mode**: how the questions are asked and answered: Find It, Name It, Find by Function, Explore (`ModeId`).
+- **Mode**: how the questions are asked and answered: Practice, Find It, Name It, Find by Function, Explore (`ModeId`). Practice asks each question as Name It, Find It or Find by Function, by how well the player knows the structure (`src/practice.ts`), and goes on until it is left, like Explore.
 - **Clue**: what Find by Function asks: what a structure does, as the end of "Which part of the brain …?" or "Which part of the body …?" (`CLUES`, `CLUE_ASKS`, `src/facts.ts`).
 - **Round**: one game: a mode, system, level and length.
 - **Solo** or **Battle**: how a round is played: alone, or live against friends. A battle is never called a "mode", since "mode" means the kind of question.

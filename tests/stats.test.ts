@@ -153,6 +153,26 @@ describe('the report', () => {
     expect(r.hours.reduce((a, h) => a + h.sessions, 0)).toBe(3);
   });
 
+  it('counts Practice like Explore: left, never finished, and only among the modes', async () => {
+    const db = await seeded();
+    const practice = { mode: 'practice', system: 'organs', level: 1, play: 'solo' };
+    await storeEvents(
+      db,
+      batch([
+        event('round_start', practice),
+        event('question', { ...practice, kind: 'name', structure: 'Heart', outcome: 'right', points: 140, misses: 0, ms: 3000 }),
+        event('round_end', { ...practice, asked: 1, seconds: 30 }),
+      ]),
+      'IL',
+      NOW,
+    );
+    const r = await report(db, 30, 0, NOW);
+    expect(r.totals).toMatchObject({ roundsStarted: 3, roundsFinished: 1, questions: 7 });
+    expect(r.modes.find((m) => m.key === 'practice')).toMatchObject({ started: 1, finished: 0, quit: 0, avgSeconds: 30 });
+    for (const rows of [r.systems, r.levels, r.lengths, r.plays, r.rounds]) expect(rows.reduce((n, row) => n + row.started, 0)).toBe(2);
+    expect(r.questionLevels.map((q) => q.key)).toContain('practice:1');
+  });
+
   it('counts only the period asked for, in the viewer’s time zone', async () => {
     const db = await seeded();
     const today = await report(db, 7, 0, NOW);

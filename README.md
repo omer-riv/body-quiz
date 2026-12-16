@@ -4,6 +4,7 @@ A 3D anatomy quiz game, in the spirit of Landfall, played at [vitals.smalldetour
 
 ## How to play
 
+- **Practice**: adapts to you, as Landfall's Practice does. It asks one structure at a time from the system and level picked, and goes on until you tap ✕. A new structure is first asked as in Name It; as you get it right it is asked as in Find It, and then, where it has a clue (the brain and the organs), as in Find by Function. A structure you miss comes back within a couple of questions. See **How Practice works** below.
 - **Find It**: you are asked for a structure ("Thigh bone (femur)") and tap it on the body. Three tries: 100, 60 and 30 points. What you look for may be under something else: switch layers off, or use **Peel** and tap parts to take them away. **Undo** brings back the last part taken away, **Put back** all of them. **Show me** gives up and shows where it is.
 - **Name It**: a structure lights up inside a see-through body, and you pick its name from four. 100 points.
 - **Find by Function**: you are asked what a part of the brain or an organ does ("Which part of the brain… plans the movements of speech?", "Which part of the body… carries urine from the kidneys to the bladder?") and tap it on the body. Tries and points are as in Find It. Once the question is answered, right or not, the structure's name appears under the clue, which stays. It is played on the brain and the organs, the systems whose structures all have a clue (`CLUES` in `src/facts.ts`). Where a structure does the same job as its neighbours, such as the three lobes of a lung, the clue says where it is.
@@ -13,7 +14,18 @@ A right answer also earns a **speed bonus** of up to 50 points, which shrinks st
 
 Once a question is answered, the game says what the structure does and one fun fact about it, where it has them (`src/facts.ts`; most are still to be written, and `npm run missing-facts` lists which).
 
-A round asks about one **system** (Skeleton, Muscles, Organs, Brain, or Everything) at one **level**. Easy asks for what most people have heard of (the skull, the biceps, the liver), Medium for more (the frontal bone, the rotator cuff, the spleen), Hard for everything the model has, about 360 structures. **Questions** in the menu sets how long a round is: 10 questions, 20, or **All** of the system's structures at the level, each once (from 6 for Brain at Easy to 361 for Everything at Hard). A system with fewer than 10 structures at a level has a shorter round: Brain at Easy has 6. The menu offers only the lengths that ask more than a shorter one: 20 when there are more than 20 structures, All when there are more than 10. Your best score for each combination is kept in the browser. On a phone, level, questions and Solo or Battle are folded into one line above **Start**, such as "Easy · 10 questions · Solo": tap **Change** to open them.
+A round asks about one **system** (Skeleton, Muscles, Organs, Brain, or Everything) at one **level**. Easy asks for what most people have heard of (the skull, the biceps, the liver), Medium for more (the frontal bone, the rotator cuff, the spleen), Hard for everything the model has, about 360 structures. **Questions** in the menu sets how long a round is: 10 questions, 20, or **All** of the system's structures at the level, each once (from 6 for Brain at Easy to 361 for Everything at Hard). A system with fewer than 10 structures at a level has a shorter round: Brain at Easy has 6. The menu offers only the lengths that ask more than a shorter one: 20 when there are more than 20 structures, All when there are more than 10. Your best score for each combination is kept in the browser. On a phone, level, questions and Solo or Battle are folded into one line above **Start**, such as "Easy · 10 questions · Solo": tap **Change** to open them. Practice has no number of questions and no battles, so its line is just the level.
+
+### How Practice works
+
+Each structure has a level from 0 to 5, kept in the browser (`src/practice.ts`). The same structure is the same at every level of the game: knowing the ribs at Easy counts at Hard too.
+
+- Right the first time moves a structure up one level; right the very first time it is asked moves it straight to 2. Anything else (a second or third try, **Show me**, a wrong name) moves it down one level and brings it back within a couple of questions: after two others, or sooner when nothing else is due.
+- The level says how it is asked: 0 as in Name It, 1 and 2 as in Find It, 3 as in Find by Function, and from 4, when it counts as **mastered**, as in Find It and Find by Function in turn. A structure without a clue is asked as in Find It instead of Find by Function.
+- After a right answer a structure waits longer each time before it is asked again: at least 1, 3, 6, 12, 25 or 50 other questions, by its new level.
+- New structures come in while fewer than 5 are being learnt, the best known first: those asked at Easy, then Medium, then Hard. A structure being learnt that is due comes first, then a new one, then a mastered one due for a review. The same structure never comes twice in a row.
+
+Practice has no score, no speed bonus, no high scores and no battles, since it is different for every player. The top bar shows how many of the system's structures at the level are mastered, and so does the menu under **Start**. Tapping ✕ shows how it went: how many are mastered, how many of the questions were right the first time, how many are being learnt and how many are still to come, and each question asked. Tapping a line shows that structure on the body.
 
 Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the right mouse button) to move. On a keyboard, Enter goes on to the next question, 1 to 4 pick Name It's answers, P switches Peel on and off, U undoes a peel, R puts every part back, H shows the whole body, and Esc closes the search or a part's card, or else leaves the round. Hover over a button to see its key.
 
@@ -21,7 +33,7 @@ Drag to turn the body, pinch or scroll to zoom, drag with two fingers (or the ri
 
 ## Battles
 
-Play live against up to 5 friends: everyone gets the same questions at the same moment, with a live scoreboard, and the most points wins. A battle is a way to play a round, not a mode: it works with Find It, Name It and Find by Function, on every system, level and number of questions they have. Explore has no score, so it has no battles.
+Play live against up to 5 friends: everyone gets the same questions at the same moment, with a live scoreboard, and the most points wins. A battle is a way to play a round, not a mode: it works with Find It, Name It and Find by Function, on every system, level and number of questions they have. Practice and Explore have no score, so they have no battles.
 
 1. Pick the mode, system, level and number of questions in the menu as usual, switch **Solo** to **⚔️ Battle** above the start button (under **Change** on a phone), and tap **Set up battle**.
 2. Choose how long each question lasts (30 seconds by default in Find It and Find by Function, 20 in Name It), type your name and tap **Create battle**.
@@ -54,11 +66,11 @@ A new version is picked up on the next visit after it is published, and the one 
 
 ## High scores
 
-Find It, Name It and Find by Function have shared high-score tables, the same for everyone who plays: **This week**, **This month** and **All time**. Weeks start on Monday and months on the 1st, at midnight UTC. Each combination of mode, system and level is its own table, 36 in all: Find by Function has the organs' three and the brain's three. Explore has no score, so it has no table.
+Find It, Name It and Find by Function have shared high-score tables, the same for everyone who plays: **This week**, **This month** and **All time**. Weeks start on Monday and months on the 1st, at midnight UTC. Each combination of mode, system and level is its own table, 36 in all: Find by Function has the organs' three and the brain's three. Practice and Explore have no score, so they have no table.
 
 There are no accounts. When a round's score would make the top 10 of any of the three tables, the summary asks for a name and a **Submit**, then says where the score placed and picks it out on the table; the name is remembered for next time. A name can appear more than once on a table, once for each score that makes it. A score that wouldn't make a table isn't sent, and the summary just shows the table.
 
-**High scores** on the menu opens the table for the mode, system, level and number of questions picked there (the Find It table when the mode is Explore). Each number of questions has its own tables, since a longer round scores more. The screen names the table it is on, and **Filter** opens the modes, systems, levels and numbers of questions to move to any other table. That doesn't change the round picked in the menu.
+**High scores** on the menu opens the table for the mode, system, level and number of questions picked there (the Find It table when the mode is Practice or Explore). Each number of questions has its own tables, since a longer round scores more. The screen names the table it is on, and **Filter** opens the modes, systems, levels and numbers of questions to move to any other table. That doesn't change the round picked in the menu.
 
 **Show all**, beside Filter, lists every score on the tables in the period instead, whatever its round: each row names its round, newest first, or highest first with **Highest**. It opens on This month and holds at most 200 scores. Only scores that made a table are there, since the game sends no others. Picking a table in Filter goes back to that table.
 
@@ -68,7 +80,7 @@ When the scores can't be reached, the game plays as usual: the summary leaves th
 
 ## Usage stats
 
-A page for the game's owner, at [`/stats`](https://vitals.smalldetour.app/stats), shows how the game is used: players and visits a day, who comes back, which modes, systems, levels and numbers of questions are played and how often rounds are finished, which buttons and tools people use, which structures are hardest, how far people get in How to play, when they play, on what, from where, and how long the body takes to load. Nothing in the game links to it, and it asks for a password.
+A page for the game's owner, at [`/stats`](https://vitals.smalldetour.app/stats), shows how the game is used: players and visits a day, who comes back, which modes, systems, levels and numbers of questions are played and how often rounds are finished, which buttons and tools people use, which structures are hardest, how far people get in How to play, when they play, on what, from where, and how long the body takes to load. Practice and Explore, which go on until they are left, are counted among the modes but not among the rounds finished, nor by system, level or number of questions, and each of Practice's questions also records how it was asked (`kind`), though the page doesn't show it yet. Nothing in the game links to it, and it asks for a password.
 
 The password is a secret of the Worker, set once (and changed the same way):
 
@@ -141,10 +153,11 @@ To look at or clean up scores: `npx wrangler d1 execute body-quiz-scores --remot
 | `src/facts.ts` | What each structure does and a fun fact about it, shown after its question, and the clues Find by Function asks |
 | `src/search.ts` | Find in Explore: every level's structures, matched against what is typed |
 | `src/game.ts` | A round: picking questions and options, answers, scoring |
+| `src/practice.ts` | Practice: how well each structure is known, kept in the browser, and which question comes next |
 | `src/scoring.ts` | The speed bonus for fast answers |
 | `src/body.ts` | The 3D body: loading its parts, layers, peeling, glows, ghosts |
 | `src/view.ts` | The camera and canvas: turning and zooming, flying to a part, telling which part was tapped |
-| `src/app.ts` | The screens: menu, a round's questions and answers (alone or in a battle), Explore, the summary, the high scores |
+| `src/app.ts` | The screens: menu, a round's questions and answers (alone or in a battle), Practice, Explore, the summary, the high scores |
 | `src/tutorial.ts` | How to play: its steps, and when each is done |
 | `src/leaderboard.ts` | High-score rules shared by the game and the Worker: tables, periods, names, limits |
 | `src/pwa.ts` | Installing as an app: registering the service worker and the Install button |

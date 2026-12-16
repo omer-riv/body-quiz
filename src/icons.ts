@@ -15,6 +15,7 @@
 
 /** Each icon's shapes, by what it stands for, with the Lucide icon it is. */
 const SHAPES = {
+  practice: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/> <path d="M4 4v4h4"/> <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/> <path d="M20 20v-4h-4"/>', // refresh-ccw
   find: '<circle cx="12" cy="12" r="10"/> <line x1="22" x2="18" y1="12" y2="12"/> <line x1="6" x2="2" y1="12" y2="12"/> <line x1="12" x2="12" y1="6" y2="2"/> <line x1="12" x2="12" y1="22" y2="18"/>', // crosshair
   name: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/> <circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>', // tag
   function: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/> <path d="M9 18h6"/> <path d="M10 22h4"/>', // lightbulb

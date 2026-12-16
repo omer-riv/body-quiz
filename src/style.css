@@ -81,7 +81,8 @@ button[aria-pressed='true'] { background: rgba(53, 200, 255, 0.2); border-color:
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices button { flex: 1 1 auto; padding: 9px 12px; }
 .choices button:disabled { opacity: 0.35; cursor: default; }
-#modes button { flex: 1 1 0; text-align: left; }
+/* Five modes: three to a row, then two. A phone has them in one row (above). */
+#modes button { flex: 1 1 28%; text-align: left; }
 /* Menu icons: beside the name, and above it on the mode cards where there is room. */
 .glyph { width: 1.15em; height: 1.15em; flex: none; }
 .choices button, .menu-links button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

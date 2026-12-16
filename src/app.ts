@@ -6,11 +6,12 @@ import { Battle, PLAY_NAMES, battleSetup, type BattleAsk, type BattleHost } from
 import { Body, type Part } from './body';
 import { showShortcutTips } from './dom';
 import { CLUE_ASKS, clueFor, factFor } from './facts';
-import { MODE_NAMES, Round, isTapped, pickQuestions, FIND_POINTS, type ModeId } from './game';
+import { MODE_NAMES, Round, isTapped, pickOptions, pickQuestions, FIND_POINTS, type ModeId, type Result } from './game';
 import { allScores, scoreTables, summaryScores } from './highscores';
 import { icon } from './icons';
 import { BOARD_SYSTEMS, LENGTHS, LENGTH_NAMES, LEVELS, RANKED_MODES, categoryFor, categoryOf, fitLength, lengthsFor, questionsName, roundLength, roundName, scoresViewFor, systemName, systemsFor, type Category, type RoundLength } from './leaderboard';
-import { makeRng } from './rng';
+import { Practice, type PracticeKind } from './practice';
+import { makeRng, type Rng } from './rng';
 import { MAX_SPEED_BONUS } from './scoring';
 import { search, searchable } from './search';
 import { CHALLENGE_PATH, isChallengeRound, parseChallenge, type Challenge } from './share';
@@ -27,12 +28,13 @@ import { View } from './view';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const MODE_HINTS: Record<ModeId, string> = {
+  practice: 'Adapts to you and repeats what you miss',
   find: 'Tap the part you are asked for',
   name: 'Name the part that lights up',
   function: 'Tap the part that does the job',
   explore: 'Tap anything to learn its name',
 };
-const MODES: ModeId[] = ['find', 'name', 'function', 'explore'];
+const MODES: ModeId[] = ['practice', 'find', 'name', 'function', 'explore'];
 const LAYER_DOTS: Record<Layer, string> = { skin: '#c79676', muscle: '#c0443e', bone: '#e2d6b5', organ: '#d98a94', vessel: '#5a7be0', brain: '#e0b0c0' };
 // The keys that press a round's buttons, by the button's id (`App.shortcut`).
 const SHORTCUTS = new Map(Object.entries({ enter: 'next', p: 'peel', u: 'undo', r: 'restore', h: 'home' }));
@@ -94,6 +96,14 @@ export class App implements BattleHost {
   /** For the usage stats: how the round on screen is played, and when it started. */
   private playKind: PlayKind = 'solo';
   private startedAt = 0;
+  /** How well each structure is known, kept in the browser, and Practice's next question. */
+  private readonly practice = new Practice();
+  /** In Practice: the structures it asks about, what was answered since it started, and the random numbers its questions are drawn with. */
+  private practicePool: Entry[] = [];
+  private practiced: Result[] = [];
+  private practiceRng: Rng = makeRng(0);
+  /** The easiest level each structure is asked at, by name: Practice brings in the best known first. */
+  private easiest: Map<string, Level> | null = null;
 
   async start(): Promise<void> {
     this.buildMenu();
@@ -229,15 +239,28 @@ export class App implements BattleHost {
     const s = this.settings;
     $('mode-hint').textContent = MODE_HINTS[s.mode];
     $('level-block').hidden = s.mode === 'explore';
-    $('length-block').hidden = s.mode === 'explore';
+    // Practice goes on until it is left, so it has no number of questions.
+    $('length-block').hidden = s.mode === 'explore' || s.mode === 'practice';
     // On a phone, level, length and solo or battle are one line that opens them. Explore has none of them.
     $('options-toggle').hidden = s.mode === 'explore';
-    $('options-summary').textContent = [LEVEL_NAMES[s.level], questionsName(s), ...(canBattle(s) ? [PLAY_NAMES[this.playBattle ? 'battle' : 'solo']] : [])].join(' · ');
-    const best = s.mode === 'explore' ? 0 : bestScore(bestKey(s));
-    $('best').textContent = best ? `Your best: ${best}` : '';
-    // Solo or Battle is offered for rounds with a score, which Explore has none of.
+    $('options-summary').textContent = [LEVEL_NAMES[s.level], ...(s.mode === 'practice' ? [] : [questionsName(s)]), ...(canBattle(s) ? [PLAY_NAMES[this.playBattle ? 'battle' : 'solo']] : [])].join(' · ');
+    $('best').textContent = this.bestLine();
+    // Solo or Battle is offered for rounds with a score, which Explore and Practice have none of.
     $('play-block').hidden = !canBattle(s);
-    $('start').textContent = s.mode === 'explore' ? 'Explore' : this.playBattle ? 'Set up battle' : 'Start';
+    $('start').textContent = s.mode === 'explore' ? 'Explore' : this.playBattle && canBattle(s) ? 'Set up battle' : 'Start';
+  }
+
+  /** Under Start: the best score on the round picked, or in Practice how many of its structures are mastered. */
+  private bestLine(): string {
+    const s = this.settings;
+    if (s.mode === 'explore') return '';
+    if (s.mode === 'practice') {
+      // Before the body has loaded there are no structures to count.
+      const pool = this.poolFor(s);
+      return pool.length ? `Mastered ${this.practice.summary(pool).mastered} of ${pool.length}` : '';
+    }
+    const best = bestScore(bestKey(s));
+    return best ? `Your best: ${best}` : '';
   }
 
   /** Phone only: opens or closes the round options under the summary line. A wider screen always shows them. */
@@ -363,7 +386,7 @@ export class App implements BattleHost {
   private roundProps(): Props {
     const { mode, system, level } = this.current;
     const props: Props = { mode: this.playing ?? mode, system, level, play: this.playKind };
-    if (props.mode !== 'explore') props.length = String(fitLength(this.current));
+    if (props.mode !== 'explore' && props.mode !== 'practice') props.length = String(fitLength(this.current));
     return props;
   }
 
@@ -389,6 +412,8 @@ export class App implements BattleHost {
     }
     if (this.inBattle || !this.playing) return;
     if (this.playing === 'explore') track('round_end', { ...this.roundProps(), seconds: this.roundSeconds });
+    // Practice has no end but leaving it: how many questions were answered.
+    else if (this.playing === 'practice') track('round_end', { ...this.roundProps(), asked: this.practiced.length, seconds: this.roundSeconds });
     else if (this.round && !this.round.done) {
       track('round_quit', { ...this.roundProps(), asked: this.round.index + (this.round.resolved ? 1 : 0), seconds: this.roundSeconds });
     }
@@ -428,6 +453,15 @@ export class App implements BattleHost {
       return;
     }
     this.useLevel(level);
+    if (mode === 'practice') {
+      this.practicePool = this.poolFor(this.settings);
+      this.practiced = [];
+      this.practiceRng = makeRng(randomSeed());
+      this.roundStarted('solo');
+      this.frameSystem();
+      this.practiceNext();
+      return;
+    }
     // A challenge's questions, unless the menu has since moved to another kind of round.
     const c = this.challenge;
     const challenged = this.nextSeed !== null && c && categoryOf(c) === categoryOf(this.settings);
@@ -464,6 +498,50 @@ export class App implements BattleHost {
     else this.view.home();
   }
 
+  /** Practice's next question: a round of one, asked as the structure's level says (src/practice.ts). */
+  private practiceNext(): void {
+    const before = this.round;
+    const last = before?.question?.target.name ?? null;
+    const { target, kind } = this.practice.next(this.practicePool, last, this.practiceRng, (e) => this.easiestLevel(e.name));
+    this.practiceLayout(kind);
+    // Name It flew close to its structure: a question to find one starts from the whole system again.
+    if (before?.mode === 'name' && isTapped(kind)) this.frameSystem();
+    this.round = new Round(kind, [{ target, options: pickOptions(target, this.practicePool, this.practiceRng) }]);
+    this.ask();
+  }
+
+  /** Practice switches between kinds of question: the tools for tapping the body are there for Find It and Find by Function, not for Name It. */
+  private practiceLayout(kind: PracticeKind): void {
+    const tapped = isTapped(kind);
+    this.view.inset = { top: 84, bottom: tapped ? 110 : 190 };
+    $('options').hidden = true;
+    $('tries').replaceChildren();
+    $('peel').hidden = !tapped;
+    $('layers').hidden = !tapped;
+    if (tapped) return this.drawPeeled();
+    this.peeling = false;
+    $('peel').setAttribute('aria-pressed', 'false');
+    $('undo').hidden = true;
+    $('restore').hidden = true;
+  }
+
+  /** The easiest level a structure is asked at. */
+  private easiestLevel(name: string): Level {
+    if (!this.easiest) {
+      this.easiest = new Map();
+      const parts = [...this.body.parts.values()];
+      for (const level of [3, 2, 1] as const) for (const e of entries(parts, level)) this.easiest.set(e.name, level);
+    }
+    return this.easiest.get(name) ?? 3;
+  }
+
+  /** Practice's place in the top bar: how many of its structures are mastered. */
+  private drawMastered(): void {
+    const { mastered } = this.practice.summary(this.practicePool);
+    $('progress').textContent = 'Mastered';
+    $('score').textContent = `${mastered} / ${this.practicePool.length}`;
+  }
+
   private partsOf(layers: Layer[]): string[] {
     return [...this.body.parts.values()].filter((p) => layers.includes(p.layer)).map((p) => p.id);
   }
@@ -478,7 +556,8 @@ export class App implements BattleHost {
     $('next').hidden = true;
     $('fact').hidden = true;
     this.showAnswer(null);
-    if (!this.inBattle) {
+    if (this.playing === 'practice') this.drawMastered();
+    else if (!this.inBattle) {
       $('progress').textContent = `${round.index + 1} / ${round.questions.length}`;
       $('score').textContent = String(round.score);
     }
@@ -496,6 +575,8 @@ export class App implements BattleHost {
       $('prompt-kind').textContent = 'Name It';
       $('prompt-text').textContent = 'What is lit up?';
       this.body.setFocus(question.target.parts);
+      // In Practice a Find It question can come next, which starts by ending this focus.
+      this.focused = true;
       this.body.glow('pick', question.target.parts);
       this.view.flyToParts(question.target.parts);
       const options = $('options');
@@ -533,7 +614,7 @@ export class App implements BattleHost {
   }
 
   private hover(part: Part | null): void {
-    const live = this.playing === 'explore' || (this.playing && isTapped(this.playing) && this.round && !this.round.resolved);
+    const live = this.playing === 'explore' || (this.round && isTapped(this.round.mode) && !this.round.resolved);
     this.view.canvas.classList.toggle('pointing', !!part && !!live);
     this.body.glow('hover', part && live ? this.groupOf(part).filter((id) => !this.selected.includes(id)) : []);
   }
@@ -556,7 +637,8 @@ export class App implements BattleHost {
     if (outcome === 'correct') {
       const points = round.results[round.results.length - 1].points;
       this.body.glow('right', target.parts);
-      this.toast(`${target.name}  +${points}`, 'right');
+      // Practice keeps no score.
+      this.toast(this.playing === 'practice' ? target.name : `${target.name}  +${points}`, 'right');
       this.resolved('right');
     } else {
       this.body.glow('wrong', group);
@@ -588,12 +670,18 @@ export class App implements BattleHost {
     const round = this.round!;
     const correct = how === 'right';
     const result = round.results[round.results.length - 1];
-    track('question', { ...this.roundProps(), structure: result.target.name, outcome: how, points: result.points, misses: result.misses, ms: Date.now() - this.askedAt });
+    // In Practice, also how the question was asked.
+    track('question', { ...this.roundProps(), ...(this.playing === 'practice' ? { kind: round.mode } : {}), structure: result.target.name, outcome: how, points: result.points, misses: result.misses, ms: Date.now() - this.askedAt });
     $('skip').hidden = true;
     // Find by Function keeps its clue at the top and adds what it was about under it.
     if (round.mode === 'function') this.showAnswer(result.target.name, correct);
     if (this.inBattle) return this.battleAnswered(correct);
-    $('score').textContent = String(round.score);
+    if (this.playing === 'practice') {
+      // Only right the first time moves a structure up.
+      this.practice.record(result.target.name, correct && result.misses === 0);
+      this.practiced.push(result);
+      this.drawMastered();
+    } else $('score').textContent = String(round.score);
     clearTimeout(this.timer);
     const fact = factFor(round.question!.target.name);
     $('fact').hidden = !fact;
@@ -605,7 +693,7 @@ export class App implements BattleHost {
       this.timer = window.setTimeout(() => this.advance(), 1100);
     } else {
       $('next').hidden = false;
-      $('next').textContent = round.index + 1 >= round.questions.length ? 'See your score' : 'Next';
+      $('next').textContent = this.playing !== 'practice' && round.index + 1 >= round.questions.length ? 'See your score' : 'Next';
     }
   }
 
@@ -621,6 +709,7 @@ export class App implements BattleHost {
   }
 
   private advance(): void {
+    if (this.playing === 'practice') return this.practiceNext();
     this.round?.next();
     this.ask();
   }
@@ -789,12 +878,36 @@ export class App implements BattleHost {
       ...(category && round.score > 0 ? [shareBox({ ...this.settings, seed: this.seed, score: round.score, beat })] : []),
     );
     $('summary-scores').replaceChildren(...(category ? [summaryScores(category, round.score)] : []));
+    this.drawResults(round.results, (r) => (r.points ? `+${r.points}` : 'missed'));
+  }
+
+  /** Leaving Practice: how many of its structures are mastered now, and what this time asked. */
+  private endPractice(): void {
+    const pool = this.practicePool;
+    const results = this.practiced;
+    // Records the end, and clears the screen as leaving any round does.
+    this.stop();
+    $('hud').hidden = true;
+    $('summary').hidden = false;
+    const { mastered, learning, unseen } = this.practice.summary(pool);
+    const right = results.filter((r) => r.points && !r.misses).length;
+    $('summary-title').textContent = 'Practice';
+    $('summary-score').innerHTML = `${mastered} <small>/ ${pool.length} mastered</small>`;
+    $('summary-best').textContent = `${right} of ${results.length} right first time · ${learning} learning · ${unseen} still to come`;
+    $('summary-challenge').replaceChildren();
+    $('summary-scores').replaceChildren();
+    this.drawResults(results, (r) => (!r.points ? 'missed' : r.misses ? `✓ try ${r.misses + 1}` : '✓'));
+  }
+
+  /** The summary's list of questions, each with how it went, and the body framed beside it. */
+  private drawResults(results: Result[], label: (r: Result) => string): void {
     $('summary-list').replaceChildren(
-      ...round.results.map((result) => {
+      ...results.map((result) => {
         const li = document.createElement('li');
         if (!result.points) li.className = 'missed';
-        li.innerHTML = `<span></span><b>${result.points ? '+' + result.points : 'missed'}</b>`;
+        li.innerHTML = '<span></span><b></b>';
         li.firstElementChild!.textContent = result.target.name;
+        li.lastElementChild!.textContent = label(result);
         // Tapping a line shows that structure on the body behind the summary.
         li.onclick = () => {
           trackFeature('summary_part', this.settings.mode);
@@ -922,7 +1035,12 @@ export class App implements BattleHost {
 
   private buildHud(): void {
     // In a battle's round the ✕ pauses this screen and offers to leave, since the battle goes on.
-    $('quit').onclick = () => (this.battles.inRound ? this.battles.pause() : this.showMenu());
+    $('quit').onclick = () => {
+      if (this.battles.inRound) this.battles.pause();
+      // Practice ends when it is left: how it went, once anything was answered.
+      else if (this.playing === 'practice' && this.practiced.length) this.endPractice();
+      else this.showMenu();
+    };
     $('find').onclick = () => {
       if (!$('search').hidden) return this.closeSearch();
       this.used('find');

@@ -25,7 +25,8 @@ describe('categoryFor and parseCategory', () => {
             const c = { mode, system, level, length };
             const category = categoryFor(c);
             const spelled = `${mode}:${system}:${level}${length === 10 ? '' : `:${length}`}`;
-            if (mode === 'explore' || !systemsFor(mode).includes(system)) {
+            // Explore has no score, and Practice adapts to each player, so neither has a table.
+            if (mode === 'explore' || mode === 'practice' || !systemsFor(mode).includes(system)) {
               expect(category).toBeNull();
               expect(parseCategory(spelled)).toBeNull();
             } else if (lengthsFor(system, level).includes(length)) {

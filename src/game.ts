@@ -3,8 +3,9 @@ import { shuffle, type Rng } from './rng';
 import { MAX_SPEED_BONUS, speedBonus } from './scoring';
 import type { Entry } from './structures';
 
-export type ModeId = 'explore' | 'find' | 'name' | 'function';
-export const MODE_NAMES: Record<ModeId, string> = { explore: 'Explore', find: 'Find It', name: 'Name It', function: 'Find by Function' };
+/** Practice asks each question as Find It, Name It or Find by Function, by how well the structure is known (src/practice.ts). */
+export type ModeId = 'practice' | 'explore' | 'find' | 'name' | 'function';
+export const MODE_NAMES: Record<ModeId, string> = { practice: 'Practice', explore: 'Explore', find: 'Find It', name: 'Name It', function: 'Find by Function' };
 /** Modes answered by tapping the body: asked by name in Find It, by what the structure does in Find by Function. */
 export const isTapped = (mode: ModeId) => mode === 'find' || mode === 'function';
 
@@ -99,7 +100,8 @@ export class Round {
    */
   answer(name: string | null, ms = Infinity): Outcome {
     const question = this.question;
-    if (!question || this.resolved || this.mode === 'explore') return 'out';
+    // Explore asks nothing, and Practice asks each question as one of the other modes.
+    if (!question || this.resolved || this.mode === 'explore' || this.mode === 'practice') return 'out';
     if (name === question.target.name) {
       const points = isTapped(this.mode) ? (FIND_POINTS[this.misses] ?? 0) : NAME_POINTS;
       this.resolve(points, points ? speedBonus(this.mode, ms) : 0);

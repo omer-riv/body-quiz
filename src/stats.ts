@@ -2,7 +2,7 @@
 // events the game records (src/track.ts), added up by the Worker
 // (/api/stats). It asks for the password set as the Worker's STATS_PASSWORD
 // secret and keeps it in this browser. Nothing in the game links here.
-import { FEATURES, PLAY_LABELS, RANGES, RANGE_LABELS, type Count, type FeatureId, type PlayKind, type QuestionStats, type Range, type Report, type RoundStats } from './analytics';
+import { ENDLESS_MODES, FEATURES, PLAY_LABELS, RANGES, RANGE_LABELS, type Count, type FeatureId, type PlayKind, type QuestionStats, type Range, type Report, type RoundStats } from './analytics';
 import { h } from './dom';
 import { MODE_NAMES, type ModeId } from './game';
 import { LENGTH_NAMES, parseCategory, roundName, systemName, type RoundSystem } from './leaderboard';
@@ -240,14 +240,15 @@ function roundTable(rows: RoundStats[], name: (key: string) => string, opts: { s
   return table(
     ['', 'Rounds started', 'Players', 'Finished', ...(scored ? ['Avg score', 'Flawless', 'Quit at question'] : []), 'Avg time'],
     rows.map((r) => {
-      const explore = r.key === 'explore';
+      // Explore and Practice have no end to finish and no score.
+      const endless = ENDLESS_MODES.includes(r.key);
       const cell = h('div', { class: 'bar-cell' }, h('i', { style: `width: ${(r.started / max) * 100}px` }), fmt(r.started));
       return [
         name(r.key),
         cell,
         fmt(r.players),
-        explore ? '–' : pct(r.finished, r.started),
-        ...(scored ? [explore ? '–' : share(r.avgShare), explore ? '–' : fmt(r.flawless), r.avgAskedAtQuit == null ? '–' : r.avgAskedAtQuit.toFixed(1)] : []),
+        endless ? '–' : pct(r.finished, r.started),
+        ...(scored ? [endless ? '–' : share(r.avgShare), endless ? '–' : fmt(r.flawless), r.avgAskedAtQuit == null ? '–' : r.avgAskedAtQuit.toFixed(1)] : []),
         duration(r.avgSeconds),
       ];
     }),
