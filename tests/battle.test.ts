@@ -117,6 +117,8 @@ describe('battle settings', () => {
   it('turn away Explore, rounds the game doesn’t have, and other timeouts', () => {
     expect(canBattle({ mode: 'explore', system: 'all', level: 1, length: 10 })).toBe(false);
     expect(parseBattleSettings({ ...base, mode: 'explore' })).toBeNull();
+    expect(canBattle({ mode: 'practice', system: 'all', level: 1, length: 10 })).toBe(false);
+    expect(parseBattleSettings({ ...base, mode: 'practice' })).toBeNull();
     expect(parseBattleSettings({ ...base, system: 'nerves' })).toBeNull();
     expect(parseBattleSettings({ ...base, level: 4 })).toBeNull();
     expect(parseBattleSettings({ ...base, level: '1' })).toBeNull();

@@ -37,6 +37,7 @@ describe('challenge links', () => {
 
   it('only describe ranked rounds the game can play', () => {
     expect(query({ mode: 'explore' })).toBeNull();
+    expect(query({ mode: 'practice' })).toBeNull();
     expect(query({ mode: 'function', system: 'skeleton' })).toBeNull();
     expect(query({ system: 'tail' })).toBeNull();
     expect(query({ level: '4' })).toBeNull();

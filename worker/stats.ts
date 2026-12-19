@@ -2,7 +2,7 @@
 // (src/track.ts) in D1, and /api/stats adds it up for the stats page
 // (stats.html), for whoever has the password. The rules both sides share are
 // in src/analytics.ts.
-import { RANGES, parseBatch, type Count, type QuestionStats, type Range, type Report, type RoundStats } from '../src/analytics';
+import { ENDLESS_MODES, RANGES, parseBatch, type Count, type QuestionStats, type Range, type Report, type RoundStats } from '../src/analytics';
 import type { D1Database } from './index';
 
 const DAY = 86_400_000;
@@ -76,6 +76,8 @@ export function parseRange(params: URLSearchParams): { days: Range; tz: number }
 
 // A prop of the event's JSON.
 const p = (key: string) => `json_extract(props, '$.${key}')`;
+// Rounds that can be finished: not Explore or Practice, which go on until they are left.
+const FINISHABLE = `${p('mode')} NOT IN (${ENDLESS_MODES.map((m) => `'${m}'`).join(', ')})`;
 // ?1 and ?2 are the period, ?3 the time zone in ms.
 const IN_RANGE = 'at >= ?1 AND at < ?2';
 // CAST: D1 may bind numbers as REAL, and a day must be a whole number.
@@ -85,7 +87,7 @@ function roundSql(key: string, where = '1', limit = 100): string {
   return `
     SELECT ${key} AS key,
       SUM(name = 'round_start') AS started,
-      SUM(name = 'round_end' AND ${p('mode')} != 'explore') AS finished,
+      SUM(name = 'round_end' AND ${FINISHABLE}) AS finished,
       SUM(name = 'round_quit') AS quit,
       COUNT(DISTINCT CASE WHEN name = 'round_start' THEN player END) AS players,
       AVG(CASE WHEN name = 'round_end' AND ${p('max')} > 0 THEN CAST(${p('score')} AS REAL) / ${p('max')} END) AS avgShare,
@@ -122,28 +124,28 @@ const FIRSTS = 'SELECT player, MIN(at) AS first FROM events GROUP BY player';
 /** Every statement of the report, in the order report() reads them. */
 const QUERIES = {
   totals: `SELECT COUNT(DISTINCT player) AS players, COUNT(DISTINCT session) AS sessions, COUNT(*) AS events,
-      COALESCE(SUM(name = 'round_start'), 0) AS roundsStarted, COALESCE(SUM(name = 'round_end' AND ${p('mode')} != 'explore'), 0) AS roundsFinished,
+      COALESCE(SUM(name = 'round_start'), 0) AS roundsStarted, COALESCE(SUM(name = 'round_end' AND ${FINISHABLE}), 0) AS roundsFinished,
       COALESCE(SUM(name = 'question'), 0) AS questions, MIN(at) AS first
     FROM events WHERE ${IN_RANGE}`,
   newPlayers: `SELECT COUNT(*) AS n FROM (${FIRSTS}) WHERE first >= ?1 AND first < ?2`,
   returning: `SELECT COUNT(*) AS n FROM (SELECT player FROM events WHERE ${IN_RANGE} GROUP BY player HAVING COUNT(DISTINCT ${LOCAL_DAY}) >= 2)`,
   sessionLength: `SELECT AVG(seconds) AS avg FROM (SELECT (MAX(at) - MIN(at)) / 1000.0 AS seconds FROM events WHERE ${IN_RANGE} GROUP BY session)`,
   daily: `SELECT ${LOCAL_DAY} AS d, COUNT(DISTINCT player) AS players, COUNT(DISTINCT session) AS sessions,
-      SUM(name = 'round_start') AS rounds, SUM(name = 'round_end' AND ${p('mode')} != 'explore') AS finished
+      SUM(name = 'round_start') AS rounds, SUM(name = 'round_end' AND ${FINISHABLE}) AS finished
     FROM events WHERE ${IN_RANGE} GROUP BY d`,
   dailyNew: `SELECT CAST((first + ?3) / 86400000 AS INTEGER) AS d, COUNT(*) AS n FROM (${FIRSTS}) WHERE first >= ?1 AND first < ?2 GROUP BY d`,
   hours: `SELECT CAST((((at + ?3) % 86400000 + 86400000) % 86400000) / 3600000 AS INTEGER) AS hour, COUNT(*) AS sessions
     FROM events WHERE name = 'visit' AND ${IN_RANGE} GROUP BY hour`,
   modes: roundSql(p('mode')),
-  // Explore is only in modes: it has no end to finish, and no system to speak of, since anything can be tapped.
-  systems: roundSql(p('system'), `${p('mode')} != 'explore'`),
-  levels: roundSql(`CAST(${p('level')} AS TEXT)`, `${p('mode')} != 'explore'`),
-  lengths: roundSql(LENGTH, `${p('mode')} != 'explore'`),
-  plays: roundSql(p('play'), `${p('mode')} != 'explore'`),
+  // Explore and Practice are only in modes: they have no end to finish, and Explore no system to speak of, since anything can be tapped.
+  systems: roundSql(p('system'), FINISHABLE),
+  levels: roundSql(`CAST(${p('level')} AS TEXT)`, FINISHABLE),
+  lengths: roundSql(LENGTH, FINISHABLE),
+  plays: roundSql(p('play'), FINISHABLE),
   // Spelled as the high-score categories are: no length for a round of 10.
   rounds: roundSql(
     `${p('mode')} || ':' || ${p('system')} || ':' || ${p('level')} || CASE ${LENGTH} WHEN '10' THEN '' ELSE ':' || ${LENGTH} END`,
-    `${p('mode')} != 'explore'`,
+    FINISHABLE,
     20,
   ),
   features: countSql(p('feature'), "name = 'feature'"),
